@@ -1,15 +1,18 @@
 name: release
 
 # Publishes the packages to npm when a tag v* is pushed. Versions already on npm are skipped, so bump the
-# `version` of each package you want to release before tagging. Needs the repository secret NPM_TOKEN
-# (an npm automation token with publish rights on the @aithorized scope).
+# `version` of each package you want to release before tagging.
+#
+# No token: npm trusts this workflow of this repository (trusted publishing, set per package on npmjs.com
+# under Settings > Trusted Publisher, with this file's name). Renaming this file or moving the repository
+# breaks that until the setting is updated.
 on:
   push:
     tags: ['v*']
 
 permissions:
   contents: read
-  id-token: write # npm provenance: each version is certified as built from this repository
+  id-token: write # what npm checks to trust this workflow, and what signs each version's provenance
 
 jobs:
   publish:
@@ -23,11 +26,9 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
-          registry-url: https://registry.npmjs.org
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm -r publish --access public --no-git-checks
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           NPM_CONFIG_PROVENANCE: 'true'

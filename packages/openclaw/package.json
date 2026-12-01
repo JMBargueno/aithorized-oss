@@ -1,6 +1,6 @@
 {
   "name": "@aithorized/openclaw",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "OpenClaw plugin for aithorized: a before_tool_call policy hook that makes tool calls wait for a signed human approval on a phone, fail closed.",
   "type": "module",
   "license": "MIT",

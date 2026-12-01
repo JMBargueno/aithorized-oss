@@ -1,6 +1,6 @@
 {
   "name": "@aithorized/core",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Deterministic crypto core and policy engine for aithorized (JCS RFC 8785, payload hashing, domain-separated ECDSA/Ed25519 signatures, fail-closed policy evaluation).",
   "type": "module",
   "license": "MIT",

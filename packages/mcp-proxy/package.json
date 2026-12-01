@@ -1,6 +1,6 @@
 {
   "name": "@aithorized/mcp-proxy",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "MCP proxy for aithorized: wraps downstream MCP servers (stdio or Streamable HTTP) and re-exposes their tools unchanged, intercepting tools/call with the aithorized fail-closed approval lifecycle (credential isolation).",
   "type": "module",
   "license": "MIT",

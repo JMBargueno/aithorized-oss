@@ -45,7 +45,7 @@ import type {
 } from './types.js';
 import { toCorePinnedKeys } from './types.js';
 
-const SDK_VERSION = '0.1.0';
+const SDK_VERSION = '0.1.1';
 const DEFAULT_BASE_URL = 'https://api.aithorized.dev/v1';
 
 export interface GuardCallOptions {
