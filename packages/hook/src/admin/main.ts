@@ -9,6 +9,7 @@ import { runHermesDoctor } from './doctor-hermes.js';
 import { installHermes } from './install-hermes.js';
 import { installSystem, PROFILES, uninstallSystem, type Profile } from './install.js';
 import { principalFor, realFs } from './perms.js';
+import { defaultUpdateDeps, runUpdate } from './update.js';
 
 declare const __AITHORIZED_VERSION__: string;
 
@@ -16,8 +17,31 @@ const USAGE = `aithorized install --system --user <name> (--env-file <path> | --
                      [--managed-hooks-only] [--node <absolute path>] [--dry-run]
 aithorized install --hermes [--env-file <path>] [--systemd] [--hermes-dir <path>] [--timeout 600] [--dry-run]
 aithorized doctor [--hermes] [--online] [--json]
+aithorized update [--check] [--hermes-dir <path>] [--dry-run] [--json]
 aithorized uninstall --system
+aithorized help
 aithorized --version`;
+
+export const HELP_TEXT = `aithorized — out-of-band human approval & policy guardrail for AI agents
+
+Commands:
+  install --system     Install root-owned Claude Code hook & config (Linux/macOS, requires sudo)
+                         Flags: --user <name>, --env-file <path> | --config-path <path>,
+                                --timeout <sec>, --profile balanced|strict, --managed-hooks-only, --dry-run
+  install --hermes     Install the Hermes Agent plugin, timeout config, and optional systemd drop-ins
+                         Flags: --env-file <path>, --systemd, --hermes-dir <path>, --timeout <sec>, --dry-run
+  doctor               Verify installation, file permissions, and optional API connectivity
+                         Flags: --hermes, --online, --json
+  update               Check installed @aithorized/* npm packages and update outdated ones
+                         Flags: --check (only check), --hermes-dir <path>, --dry-run, --json
+  uninstall --system   Remove a root-owned system installation (requires sudo)
+  help                 Show this help message (also -h, --help)
+  --version            Print the installed @aithorized/hook version
+
+Links:
+  Dashboard:  https://app.aithorized.dev
+  Docs:       https://docs.aithorized.dev
+  Website:    https://aithorized.dev`;
 
 function flags(args: string[]): Map<string, string | true> {
   const out = new Map<string, string | true>();
@@ -34,11 +58,18 @@ function flags(args: string[]): Map<string, string | true> {
 const str = (v: string | true | undefined) => (typeof v === 'string' && v.length > 0 ? v : undefined);
 
 /** Entry point of `aithorized` (bin/aithorized.js). Exit code 1 on any failure. */
-export async function main(argv: string[]): Promise<number> {
+export async function main(argv: string[], log: (line: string) => void = (line) => process.stdout.write(`${line}\n`)): Promise<number> {
   const [command, ...rest] = argv;
-  const log = (line: string) => process.stdout.write(`${line}\n`);
+  if (!command || command === 'help' || command === '--help' || command === '-h') {
+    log(HELP_TEXT);
+    return 0;
+  }
   if (command === '--version' || command === '-v') {
-    log(__AITHORIZED_VERSION__);
+    log(typeof __AITHORIZED_VERSION__ === 'string' ? __AITHORIZED_VERSION__ : '0.0.0');
+    return 0;
+  }
+  if (rest.includes('--help') || rest.includes('-h')) {
+    log(HELP_TEXT);
     return 0;
   }
   const f = flags(rest);
@@ -185,6 +216,22 @@ export async function main(argv: string[]): Promise<number> {
     if (f.has('--json')) log(JSON.stringify(checks, null, 2));
     else for (const c of checks) log(`${c.status.padEnd(4)}  ${c.message}`);
     return checks.some((c) => c.status === 'FAIL') ? 1 : 0;
+  }
+
+  if (command === 'update') {
+    const version = typeof __AITHORIZED_VERSION__ === 'string' ? __AITHORIZED_VERSION__ : '0.0.0';
+    const packageDir = dirname(dirname(fileURLToPath(import.meta.url)));
+    const hermesDir = str(f.get('--hermes-dir'));
+    const result = await runUpdate(
+      {
+        check: f.has('--check'),
+        dryRun: f.has('--dry-run'),
+        json: f.has('--json'),
+        ...(hermesDir ? { hermesDir } : {})
+      },
+      defaultUpdateDeps(version, homedir(), packageDir, log)
+    );
+    return result.packages.some((p) => p.error) ? 1 : 0;
   }
 
   throw new Error(USAGE);
