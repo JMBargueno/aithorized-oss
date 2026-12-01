@@ -145,6 +145,7 @@ export type EvalReason =
   | 'AUTO_RULE'
   | 'APPROVAL_RULE'
   | 'OBSERVE_RULE'
+  | 'ALLOW_RULE'
   | 'DEFAULT';
 
 export interface EvalResult {

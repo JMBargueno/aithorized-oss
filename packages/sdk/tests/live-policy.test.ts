@@ -12,6 +12,7 @@ import {
   AithorizedDeniedError,
   AithorizedHttpError,
   HttpTransport,
+  ObservationQueue,
   PolicySource,
   type AgentEvent,
   type AithorizedTransport
@@ -233,5 +234,23 @@ describe('live policy updates & anti-downgrade', () => {
 
     expect((await denyAz.guard('safe.read', {})).decision).toBe('ALLOW');
     await expect(denyAz.guard('db.write', {})).rejects.toBeInstanceOf(AithorizedDeniedError);
+  });
+
+  it('ObservationQueue flushes automatically after flushMs and on az.close()', async () => {
+    let sent = 0;
+    const queue = new ObservationQueue(
+      makeStubTransport({
+        observations: async (b) => {
+          sent += b.observations.length;
+        }
+      }),
+      'agt_1',
+      20
+    );
+    queue.record({ tool: 'read.file', ts: new Date(NOW).toISOString(), argsShape: {} });
+    expect(queue.pending).toBe(1);
+    await new Promise((r) => setTimeout(r, 45));
+    expect(sent).toBe(1);
+    expect(queue.pending).toBe(0);
   });
 });

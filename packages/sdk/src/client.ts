@@ -232,9 +232,10 @@ export class Aithorized {
     await this.policySource.getEffective(true);
   }
 
-  /** Release background resources (e.g. the live policy SSE subscription). */
+  /** Release background resources (e.g. the live policy SSE subscription) and flush pending observations. */
   close(): void {
     this.policyWatchAbort?.abort();
+    void this.observations.flush();
   }
 
   /** Background SSE listener for policy invalidations (only active when `livePolicyUpdates` is enabled). */

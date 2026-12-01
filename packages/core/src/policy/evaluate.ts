@@ -143,6 +143,11 @@ export function evaluatePolicy(policy: EffectivePolicy, input: EvalInput, flags:
     return { effect: 'OBSERVE', reason: 'OBSERVE_RULE', ruleId: observeRule.id, degraded };
   }
 
+  const allowRule = firstMatchingRule(rules, (r) => r.effect === 'ALLOW' && ruleMatches(r.match, input));
+  if (allowRule) {
+    return { effect: 'ALLOW', reason: 'ALLOW_RULE', ruleId: allowRule.id, degraded };
+  }
+
   const unmatched = policy.defaults.unmatched;
   if (unmatched === 'ALLOW') {
     return { effect: 'ALLOW', reason: 'DEFAULT', degraded };

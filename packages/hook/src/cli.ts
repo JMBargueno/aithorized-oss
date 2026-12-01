@@ -88,6 +88,7 @@ export async function runHookCli(argv: string[], env: NodeJS.ProcessEnv = proces
   const tools = parseToolsJson(toolsJson);
   if (framework === 'generic') {
     const decision = await runGeneric(parseGenericPayload(raw), { guard: aithorized, log, ...(tools ? { tools } : {}) });
+    await flushObservationsBounded(aithorized);
     process.stdout.write(JSON.stringify(decision) + '\n');
     process.exit(0);
   }
@@ -95,8 +96,26 @@ export async function runHookCli(argv: string[], env: NodeJS.ProcessEnv = proces
   const hookOptions: HookRunOptions = { guard: aithorized, log };
   if (tools) hookOptions.tools = tools;
   const { output, exitCode } = await runHook(payload, hookOptions);
+  await flushObservationsBounded(aithorized);
   process.stdout.write(JSON.stringify(output) + '\n');
   process.exit(exitCode);
+}
+
+/** Flush Shadow-Mode observations before process.exit, bounded so a slow backend never blocks the hook. */
+async function flushObservationsBounded(client: { flushObservations(): Promise<void> }, timeoutMs = 1500): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      client.flushObservations(),
+      new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, timeoutMs);
+      })
+    ]);
+  } catch {
+    // Shadow Mode never blocks or fails the hook.
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
 }
 
 /**

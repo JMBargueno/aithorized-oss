@@ -14,6 +14,7 @@ export const MAX_OBSERVATIONS_PER_BATCH = 500;
 export class ObservationQueue {
   private items: Observation[] = [];
   private inflight: Promise<void> | null = null;
+  private timer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
     private readonly transport: AithorizedTransport,
@@ -22,10 +23,22 @@ export class ObservationQueue {
     private readonly now: () => number = () => Date.now()
   ) {}
 
-  /** Queue an observation. Never throws; flushes when the batch is full. */
+  /** Queue an observation. Never throws; flushes when the batch is full or after `flushMs`. */
   record(observation: Observation): void {
     this.items.push(observation);
-    if (this.items.length >= MAX_OBSERVATIONS_PER_BATCH) void this.flush();
+    if (this.items.length >= MAX_OBSERVATIONS_PER_BATCH) {
+      void this.flush();
+      return;
+    }
+    if (!this.timer && this.flushMs > 0) {
+      this.timer = setTimeout(() => {
+        this.timer = null;
+        void this.flush();
+      }, this.flushMs);
+      if (typeof this.timer === 'object' && typeof this.timer.unref === 'function') {
+        this.timer.unref();
+      }
+    }
   }
 
   get pending(): number {
@@ -34,6 +47,11 @@ export class ObservationQueue {
 
   /** Flush the current batch. Swallows errors (drop, never block). */
   async flush(): Promise<void> {
+    if (this.timer) {
+      clearTimeout(this.timer);
+      this.timer = null;
+    }
+    if (this.inflight) await this.inflight;
     if (this.items.length === 0) return;
     const batch: ObservationsBatch = { agentId: this.agentId, observations: this.items.splice(0, this.items.length) };
     this.inflight = (async () => {

@@ -187,4 +187,30 @@ describe('degradation (fail-closed)', () => {
     expect(result.riskLevel).toBe('HIGH');
     expect(result.degraded).toBe(true);
   });
+
+  it('evaluates ALLOW rules when defaults.unmatched is REQUIRE_APPROVAL, while DENY still wins', () => {
+    const policy: EffectivePolicy = {
+      defaults: { unmatched: 'REQUIRE_APPROVAL', ttlSeconds: 300 },
+      rules: [
+        { id: 'no-guardrail', match: { tool: '*', args: { path: { glob: '*.aithorized.json' } } }, effect: 'DENY' },
+        { id: 'vault-allow', match: { tool: '*', args: { path: { glob: '/home/user/obsidian/AI/*' } } }, effect: 'ALLOW' }
+      ],
+      autoRules: []
+    };
+    const now = Date.parse('2026-11-27T10:00:00Z');
+    expect(evaluatePolicy(policy, { tool: 'write_file', args: { path: '/home/user/obsidian/AI/notes.md' }, nowMs: now })).toMatchObject({
+      effect: 'ALLOW',
+      reason: 'ALLOW_RULE',
+      ruleId: 'vault-allow'
+    });
+    expect(evaluatePolicy(policy, { tool: 'write_file', args: { path: '/home/user/obsidian/AI/.aithorized.json' }, nowMs: now })).toMatchObject({
+      effect: 'DENY',
+      reason: 'DENY_RULE',
+      ruleId: 'no-guardrail'
+    });
+    expect(evaluatePolicy(policy, { tool: 'write_file', args: { path: '/etc/passwd' }, nowMs: now })).toMatchObject({
+      effect: 'REQUIRE_APPROVAL',
+      reason: 'DEFAULT'
+    });
+  });
 });
