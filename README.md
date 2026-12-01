@@ -13,6 +13,8 @@ This repository holds the part that runs next to your agent, under the MIT licen
 | [`@aithorized/openclaw`](packages/openclaw) | OpenClaw plugin |
 | [`packages/hermes`](packages/hermes) | Hermes Agent plugin (Python) |
 
+The five `@aithorized/*` packages are on npm under the [`@aithorized`](https://www.npmjs.com/org/aithorized) scope. From 0.1.1 on, each version is published by the `release` workflow of this repository and carries a provenance statement; `npm audit signatures` checks it for what you installed.
+
 The approval service, the dashboard and the phone app are separate, commercial products. Docs: <https://docs.aithorized.dev>.
 
 ## Development
