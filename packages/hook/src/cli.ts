@@ -1,10 +1,8 @@
 import process from 'node:process';
 import { ignoredLocalPauseNotice } from '@aithorized/core/kill-switch';
-import { Aithorized } from '@aithorized/sdk';
-import { aithorizedConfigFromEnv, parseToolsJson } from './config.js';
-import { agentEnvFrom, readAgentConfigFile } from './config-file.js';
+import { Aithorized, agentEnvFrom, aithorizedConfigFromEnv, parseToolsJson, readAgentConfigFile } from '@aithorized/sdk';
 import { parseGenericPayload, runGeneric } from './generic.js';
-import { runHook, type HookRunOptions } from './handler.js';
+import { runHook, type HookRunOptions, type ToolGuardOptions } from './handler.js';
 import { parseHookPayload } from './payload.js';
 
 /** Read the full stdin payload (the Claude Code hook JSON). */
@@ -85,7 +83,7 @@ export async function runHookCli(argv: string[], env: NodeJS.ProcessEnv = proces
   const aithorized = new Aithorized({ ...aithorizedConfigFromEnv(agent), maxWaitMs: maxWaitMsFor(hostTimeoutSeconds) });
 
   const raw = await readStdin();
-  const tools = parseToolsJson(toolsJson);
+  const tools = parseToolsJson<ToolGuardOptions>(toolsJson);
   if (framework === 'generic') {
     const decision = await runGeneric(parseGenericPayload(raw), { guard: aithorized, log, ...(tools ? { tools } : {}) });
     await flushObservationsBounded(aithorized);

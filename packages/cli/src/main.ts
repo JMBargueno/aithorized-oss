@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { accessSync, constants, existsSync, readFileSync, statSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,7 +15,7 @@ import { defaultUpdateDeps, runUpdate } from './update.js';
 declare const __AITHORIZED_VERSION__: string;
 
 const USAGE = `aithorized install --system --user <name> (--env-file <path> | --config-path <absolute path>) [--timeout 600] [--profile balanced|strict]
-                     [--managed-hooks-only] [--node <absolute path>] [--dry-run]
+                     [--managed-hooks-only] [--node <absolute path>] [--hook-dir <path>] [--dry-run]
 aithorized install --hermes [--env-file <path>] [--systemd] [--hermes-dir <path>] [--timeout 600] [--dry-run]
 aithorized doctor [--hermes] [--online] [--json]
 aithorized update [--check] [--hermes-dir <path>] [--dry-run] [--json]
@@ -27,7 +28,7 @@ export const HELP_TEXT = `aithorized — out-of-band human approval & policy gua
 Commands:
   install --system     Install root-owned Claude Code hook & config (Linux/macOS, requires sudo)
                          Flags: --user <name>, --env-file <path> | --config-path <path>,
-                                --timeout <sec>, --profile balanced|strict, --managed-hooks-only, --dry-run
+                                --timeout <sec>, --profile balanced|strict, --managed-hooks-only, --hook-dir <path>, --dry-run
   install --hermes     Install the Hermes Agent plugin, timeout config, and optional systemd drop-ins
                          Flags: --env-file <path>, --systemd, --hermes-dir <path>, --timeout <sec>, --dry-run
   doctor               Verify installation, file permissions, and optional API connectivity
@@ -36,7 +37,7 @@ Commands:
                          Flags: --check (only check), --hermes-dir <path>, --dry-run, --json
   uninstall --system   Remove a root-owned system installation (requires sudo)
   help                 Show this help message (also -h, --help)
-  --version            Print the installed @aithorized/hook version
+  --version            Print the installed @aithorized/cli version
 
 Links:
   Dashboard:  https://app.aithorized.dev
@@ -49,13 +50,21 @@ function flags(args: string[]): Map<string, string | true> {
     const arg = args[i]!;
     if (!arg.startsWith('--')) throw new Error(`unexpected argument: ${arg}\n${USAGE}`);
     const [name, inline] = arg.includes('=') ? [arg.slice(0, arg.indexOf('=')), arg.slice(arg.indexOf('=') + 1)] : [arg, undefined];
-    const takesValue = ['--user', '--env-file', '--config-path', '--timeout', '--profile', '--node', '--hermes-dir'].includes(name!);
+    const takesValue = ['--user', '--env-file', '--config-path', '--timeout', '--profile', '--node', '--hook-dir', '--hermes-dir'].includes(name!);
     out.set(name!, takesValue ? (inline ?? args[++i] ?? '') : true);
   }
   return out;
 }
 
 const str = (v: string | true | undefined) => (typeof v === 'string' && v.length > 0 ? v : undefined);
+
+/** Locate `@aithorized/hook` (whose `bin/hook.js` and `dist/hook.mjs` are copied into the system install). */
+export function resolveHookPackage(override?: string): { packageDir: string; version: string } {
+  const packageDir = override ?? dirname(createRequire(import.meta.url).resolve('@aithorized/hook/package.json'));
+  const pkg = JSON.parse(readFileSync(join(packageDir, 'package.json'), 'utf8')) as { version?: string };
+  if (!pkg.version) throw new Error(`@aithorized/hook package.json at ${packageDir} has no version`);
+  return { packageDir, version: pkg.version };
+}
 
 /** Entry point of `aithorized` (bin/aithorized.js). Exit code 1 on any failure. */
 export async function main(argv: string[], log: (line: string) => void = (line) => process.stdout.write(`${line}\n`)): Promise<number> {
@@ -108,13 +117,14 @@ export async function main(argv: string[], log: (line: string) => void = (line) 
     if (!(profile in PROFILES)) throw new Error('--profile must be balanced or strict');
     const timeoutSeconds = Number(str(f.get('--timeout')) ?? '600');
     if (!Number.isInteger(timeoutSeconds) || timeoutSeconds < 30 || timeoutSeconds > 3600) throw new Error('--timeout must be 30 to 3600 seconds');
+    const hookPkg = resolveHookPackage(str(f.get('--hook-dir')));
     const result = installSystem(
       {
         platform: process.platform,
         user: principalFor(userName),
         nodePath: str(f.get('--node')) ?? process.execPath,
-        packageDir,
-        version: __AITHORIZED_VERSION__,
+        packageDir: hookPkg.packageDir,
+        version: hookPkg.version,
         timeoutSeconds,
         profile,
         managedHooksOnly: f.has('--managed-hooks-only'),

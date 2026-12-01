@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import type { AithorizedEnv } from './config.js';
+import type { AithorizedEnv } from './env.js';
 
 /**
  * The agent configuration a system install writes to a root-owned file (`aithorized install --system`), passed to

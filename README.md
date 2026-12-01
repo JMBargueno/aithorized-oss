@@ -9,11 +9,12 @@ This repository holds the part that runs next to your agent, under the MIT licen
 | [`@aithorized/core`](packages/core) | Crypto core and policy engine: RFC 8785 canonical JSON, payload hashing, signature and decision-bundle verification, policy evaluation, and the test vectors other implementations check against |
 | [`@aithorized/sdk`](packages/sdk) | TypeScript SDK: `withApproval` and `guard` around any function |
 | [`@aithorized/mcp-proxy`](packages/mcp-proxy) | A proxy in front of any MCP server that guards `tools/call` |
-| [`@aithorized/hook`](packages/hook) | Claude Code `PreToolUse` hook, with its installer |
+| [`@aithorized/hook`](packages/hook) | Claude Code `PreToolUse` hook |
+| [`@aithorized/cli`](packages/cli) | Admin CLI (`aithorized install --system`, `doctor`, `uninstall`) |
 | [`@aithorized/openclaw`](packages/openclaw) | OpenClaw plugin |
 | [`packages/hermes`](packages/hermes) | Hermes Agent plugin (Python) |
 
-The five `@aithorized/*` packages are on npm under the [`@aithorized`](https://www.npmjs.com/org/aithorized) scope. From 0.1.1 on, each version is published by the `release` workflow of this repository and carries a provenance statement; `npm audit signatures` checks it for what you installed.
+The six `@aithorized/*` packages are on npm under the [`@aithorized`](https://www.npmjs.com/org/aithorized) scope. From 0.1.1 on, each version is published by the `release` workflow of this repository and carries a provenance statement; `npm audit signatures` checks it for what you installed.
 
 The approval service, the dashboard and the phone app are separate, commercial products. Docs: <https://docs.aithorized.dev>.
 

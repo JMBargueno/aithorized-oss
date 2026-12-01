@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aithorizedConfigFromEnv, parsePolicyKey } from '../src/config.js';
+import { aithorizedConfigFromEnv, parsePolicyKey } from '../src/index.js';
 
 const KEY = { keyId: 'policy-v1', publicKeyJwk: { kty: 'OKP', crv: 'Ed25519', x: 'abc' } };
 

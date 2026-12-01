@@ -2,14 +2,14 @@
 
 A Claude Code `PreToolUse` hook for [aithorized](https://aithorized.dev). Before a tool runs, Claude Code hands the call to the hook. The hook checks your policy, waits for a signed approval on a phone when a rule says so, and answers `allow` or `deny`. It never runs the tool itself. Node 20 or later; Claude Code 2.1.295 or later.
 
-The package has two commands: `aithorized-hook`, the hook, and `aithorized`, which installs and checks it.
+The package provides the `aithorized-hook` command. For a root-owned system install and `aithorized doctor`, install [`@aithorized/cli`](../cli).
 
 ## System install (Linux and macOS)
 
 For real protection, install the hook where the user the agent runs as cannot change it. Save the agent's environment to a file, then, in your own terminal (not through the agent):
 
 ```bash
-npm install -g @aithorized/hook
+npm install -g @aithorized/cli
 sudo aithorized install --system --user "$USER" --env-file ./agent.env
 rm ./agent.env
 ```

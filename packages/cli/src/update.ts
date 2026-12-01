@@ -5,6 +5,7 @@ import { installHermes } from './install-hermes.js';
 import { systemPaths } from './platform.js';
 
 export const TRACKED_PACKAGES = [
+  '@aithorized/cli',
   '@aithorized/hook',
   '@aithorized/mcp-proxy',
   '@aithorized/openclaw',

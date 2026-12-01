@@ -1,5 +1,4 @@
-import { AithorizedExpiredError, AithorizedRejectedError, type GuardOutcome } from '@aithorized/sdk';
-import type { Guard } from '@aithorized/hook';
+import { AithorizedExpiredError, AithorizedRejectedError, type Guard, type GuardOutcome } from '@aithorized/sdk';
 import { describe, expect, it } from 'vitest';
 import { createBeforeToolCall } from '../src/guard-hook.js';
 import { DEFAULT_BUDGET_MS, registerAithorized, resolveConfig, type PluginApi } from '../src/plugin.js';

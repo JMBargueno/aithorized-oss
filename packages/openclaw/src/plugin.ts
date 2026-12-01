@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { ignoredLocalPauseNotice } from '@aithorized/core/kill-switch';
-import { aithorizedConfigFromEnv, type Guard } from '@aithorized/hook';
-import { Aithorized } from '@aithorized/sdk';
+import { Aithorized, aithorizedConfigFromEnv, type Guard } from '@aithorized/sdk';
 import { createBeforeToolCall, type BeforeToolCallEvent, type BeforeToolCallResult } from './guard-hook.js';
 
 /** OpenClaw allows a hook to be awaited for at most 10 minutes (`hooks.timeouts.*`, capped at 600000 ms). */

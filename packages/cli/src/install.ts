@@ -1,6 +1,6 @@
 import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, posix } from 'node:path';
-import type { AgentConfigFile } from '../config-file.js';
+import type { AgentConfigFile } from '@aithorized/sdk';
 import { mergeManagedSettings, removeFromManagedSettings, type ManagedHook } from './managed.js';
 import { realFs, writableInChain, type FsProbe, type Principal } from './perms.js';
 import { systemPaths, under, type SystemPaths } from './platform.js';
@@ -18,7 +18,7 @@ export interface InstallOptions {
   user: Principal;
   /** Absolute path of the node binary the hook runs with (never a PATH lookup: dotfiles can change PATH). */
   nodePath: string;
-  /** The package directory holding `bin/hook.js` and `dist/hook.mjs`. */
+  /** The `@aithorized/hook` package directory holding `bin/hook.js` and `dist/hook.mjs`. */
   packageDir: string;
   version: string;
   timeoutSeconds: number;

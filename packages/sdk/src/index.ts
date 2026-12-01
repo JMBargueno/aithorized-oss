@@ -21,7 +21,8 @@ export {
   AithorizedVerificationError,
   AithorizedWaitTooLongError,
   AithorizedHttpError,
-  isRetryableCreateError
+  isRetryableCreateError,
+  type PermissionHint
 } from './errors.js';
 
 export { HttpTransport, parseSse, type AithorizedTransport, type HttpTransportConfig } from './transport.js';
@@ -29,6 +30,12 @@ export { HttpTransport, parseSse, type AithorizedTransport, type HttpTransportCo
 export { PolicySource, POLICY_REFRESH_MS } from './policy-source.js';
 
 export { ObservationQueue, MAX_OBSERVATIONS_PER_BATCH } from './observations.js';
+
+export { aithorizedConfigFromEnv, denyReasonFor, parsePolicyKey, parseToolsJson } from './env.js';
+export type { AithorizedEnv, Guard } from './env.js';
+
+export { agentEnvFrom, parseAgentConfigFile, readAgentConfigFile } from './config-file.js';
+export type { AgentConfigFile } from './config-file.js';
 
 export type {
   AithorizedConfig,

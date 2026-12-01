@@ -6,6 +6,6 @@ but a well-formed decision blocks the call.
 
 Docs: https://docs.aithorized.dev/integrations/hermes
 
-Install: `npm install -g @aithorized/hook`, save the dashboard env block to `./agent.env`, run `aithorized install --hermes --env-file ./agent.env` (add `--systemd` for `hermes-serve` / `hermes-gateway`), `rm ./agent.env`, `hermes plugins enable aithorized`, and verify with `aithorized doctor --hermes`.
+Install: `npm install -g @aithorized/hook @aithorized/cli`, save the dashboard env block to `./agent.env`, run `aithorized install --hermes --env-file ./agent.env` (add `--systemd` for `hermes-serve` / `hermes-gateway`), `rm ./agent.env`, `hermes plugins enable aithorized`, and verify with `aithorized doctor --hermes`.
 
 Tests: `npm test` (runs `python -m unittest` with python3, python or `uv run`).

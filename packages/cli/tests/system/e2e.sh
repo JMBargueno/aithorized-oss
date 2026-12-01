@@ -1,6 +1,6 @@
 #!/bin/sh
 # End-to-end check of `aithorized install --system` on Linux, run as root in a throwaway container
-# (tests/system.docker.test.ts). The package is mounted read-only at /src with dist/ built.
+# (tests/system.docker.test.ts). @aithorized/cli is mounted at /src/cli and @aithorized/hook at /src/hook with dist/ built.
 # It proves the boundary for real: what the agent's user cannot change, and that its environment cannot redirect
 # the hook. Prints "E2E OK" on success; any failed check exits non-zero.
 set -eu
@@ -19,18 +19,18 @@ EOF
 
 # 1. A user the agent could become without a password, or a node it can replace, must be refused.
 mkdir -p /home/agent/bin && cp "$(command -v node)" /home/agent/bin/node && chown -R agent /home/agent/bin
-if node /src/bin/aithorized.js install --system --user agent --env-file /tmp/agent.env --node /home/agent/bin/node 2>/tmp/err; then
+if node /src/cli/bin/aithorized.js install --system --hook-dir /src/hook --user agent --env-file /tmp/agent.env --node /home/agent/bin/node 2>/tmp/err; then
   fail "install accepted a node the agent owns"
 fi
 grep -q "agent can write" /tmp/err || fail "refusal did not say why: $(cat /tmp/err)"
 echo "ok: refuses a node the agent can replace"
 
 # 2. Install.
-node /src/bin/aithorized.js install --system --user agent --env-file /tmp/agent.env --node "$(command -v node)"
+node /src/cli/bin/aithorized.js install --system --hook-dir /src/hook --user agent --env-file /tmp/agent.env --node "$(command -v node)"
 test -f /etc/claude-code/managed-settings.json || fail "no managed settings"
 
 # 3. doctor, as the agent's user, passes.
-as_agent sh -c 'cd /home/agent && node /src/bin/aithorized.js doctor' || fail "doctor failed on a fresh install"
+as_agent sh -c 'cd /home/agent && node /src/cli/bin/aithorized.js doctor' || fail "doctor failed on a fresh install"
 echo "ok: doctor passes as the agent's user"
 
 # 4. The agent's user can change none of it, nor swap the directories that hold it.
@@ -64,13 +64,13 @@ echo "ok: a hostile environment is ignored; with the API unreachable the call is
 
 # 6. doctor catches a directory opened to the agent.
 chmod 0777 /etc/aithorized
-if as_agent sh -c 'cd /home/agent && node /src/bin/aithorized.js doctor' > /tmp/doc; then fail "doctor passed with /etc/aithorized world-writable"; fi
+if as_agent sh -c 'cd /home/agent && node /src/cli/bin/aithorized.js doctor' > /tmp/doc; then fail "doctor passed with /etc/aithorized world-writable"; fi
 grep -q "can write /etc/aithorized" /tmp/doc || fail "doctor did not name the writable directory: $(cat /tmp/doc)"
 chmod 0755 /etc/aithorized
 echo "ok: doctor fails when the agent can write the config directory"
 
 # 7. Uninstall leaves no aithorized hook behind.
-node /src/bin/aithorized.js uninstall --system
+node /src/cli/bin/aithorized.js uninstall --system
 grep -q aithorized/lib /etc/claude-code/managed-settings.json 2>/dev/null && fail "hook left after uninstall"
 grep -q "/usr/local/lib/aithorized" /etc/claude-code/managed-settings.json && fail "hook left after uninstall"
 test ! -e /usr/local/lib/aithorized || fail "install dir left after uninstall"

@@ -1,4 +1,4 @@
-import { denyOutput, type Guard } from '@aithorized/hook';
+import { denyReasonFor, type Guard } from '@aithorized/sdk';
 
 /**
  * The OpenClaw `before_tool_call` handler (docs.openclaw.ai/plugins/hooks/tool-policy). Pure: it only needs a
@@ -39,7 +39,7 @@ export function blockReasonFor(err: unknown): string {
   if (err instanceof DecisionBudgetExceeded) {
     return '[aithorized] No human decision arrived in time. The action was not executed.';
   }
-  return denyOutput(err).hookSpecificOutput.permissionDecisionReason ?? '[aithorized] The action was not executed.';
+  return denyReasonFor(err);
 }
 
 /**

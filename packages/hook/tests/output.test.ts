@@ -50,4 +50,17 @@ describe('denyOutput', () => {
     expect(out.hookSpecificOutput.permissionDecision).toBe('deny');
     expect(out.hookSpecificOutput.permissionDecisionReason).toContain('boom');
   });
+
+  it('includes permission hint details on expired errors', () => {
+    const err = new AithorizedExpiredError('terminal', 'req_9', {
+      reason: 'DEFAULT',
+      riskLevel: 'HIGH',
+      argKeys: ['command']
+    });
+    const out = denyOutput(err);
+    expect(out.hookSpecificOutput.permissionDecisionReason).toContain('within the time limit');
+    expect(out.hookSpecificOutput.permissionDecisionReason).toContain('Tool `terminal` (args: command)');
+    expect(out.hookSpecificOutput.permissionDecisionReason).toContain('defaults.unmatched');
+    expect(out.hookSpecificOutput.permissionDecisionReason).toContain('{"tool":"terminal","args":{"command":{"regex":"..."}}}');
+  });
 });

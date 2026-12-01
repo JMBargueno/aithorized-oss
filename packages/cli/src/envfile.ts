@@ -1,5 +1,4 @@
-import { parsePolicyKey } from '../config.js';
-import { parseAgentConfigFile, type AgentConfigFile } from '../config-file.js';
+import { parseAgentConfigFile, parsePolicyKey, type AgentConfigFile } from '@aithorized/sdk';
 
 /**
  * Parse the agent environment block the dashboard shows (Agents → Connect an agent): `KEY=value` lines, values

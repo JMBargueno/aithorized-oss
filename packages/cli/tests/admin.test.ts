@@ -3,16 +3,17 @@ import { tmpdir } from 'node:os';
 import { join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { agentConfigFromEnvFile, parseEnvFile } from '../src/admin/envfile.js';
-import { runDoctor, parseHookCommand, type DoctorDeps } from '../src/admin/doctor.js';
-import { installSystem, ourDenyRules, uninstallSystem } from '../src/admin/install.js';
-import { mergeManagedSettings, removeFromManagedSettings, aithorizedHooksIn } from '../src/admin/managed.js';
-import { writableBy, writableInChain, type FsProbe, type Principal } from '../src/admin/perms.js';
-import { systemPaths } from '../src/admin/platform.js';
-import { parseHookArgs } from '../src/cli.js';
-import { agentEnvFrom, parseAgentConfigFile } from '../src/config-file.js';
+import { parseAgentConfigFile } from '@aithorized/sdk';
+import { agentConfigFromEnvFile, parseEnvFile } from '../src/envfile.js';
+import { runDoctor, parseHookCommand, versionAtLeast, MIN_CLAUDE_CODE, type DoctorDeps } from '../src/doctor.js';
+import { installSystem, ourDenyRules, uninstallSystem } from '../src/install.js';
+import { resolveHookPackage } from '../src/main.js';
+import { mergeManagedSettings, removeFromManagedSettings, aithorizedHooksIn } from '../src/managed.js';
+import { writableBy, writableInChain, type FsProbe, type Principal } from '../src/perms.js';
+import { systemPaths } from '../src/platform.js';
 
-const PKG = fileURLToPath(new URL('..', import.meta.url));
+const CLI_PKG = fileURLToPath(new URL('..', import.meta.url));
+const { packageDir: HOOK_PKG } = resolveHookPackage();
 const AGENT: Principal = { name: 'agent', uid: 1000, gids: [1000] };
 const POLICY_KEY = JSON.stringify({ keyId: 'policy-v1', publicKeyJwk: { kty: 'OKP', crv: 'Ed25519', x: 'abc' } });
 const ENV_FILE = `AITHORIZED_BASE_URL=https://api.aithorized.dev/v1
@@ -30,41 +31,6 @@ function probe(agentOwned: string[] = [], missing: string[] = []): FsProbe {
     stat: (p) => (agentOwned.includes(p) ? { uid: 1000, gid: 1000, mode: 0o40755 } : { uid: 0, gid: 0, mode: 0o40755 })
   };
 }
-
-describe('agent config: the environment cannot override a config file (T-37)', () => {
-  const file = parseAgentConfigFile(JSON.stringify({ agentKey: 'ak_file', agentId: 'agt_file', tenantId: 'ten_file', policyKey: POLICY_KEY, baseUrl: 'https://api.aithorized.dev/v1' }));
-
-  it('with --config, trust-deciding values come only from the file', () => {
-    const hostile = {
-      AITHORIZED_POLICY_KEY: '{"keyId":"evil"}',
-      AITHORIZED_BASE_URL: 'https://evil.example/v1',
-      AITHORIZED_AGENT_KEY: 'ak_evil',
-      AITHORIZED_TOOLS_JSON: '{"Bash":{}}',
-      AITHORIZED_SESSION_ID: 'ses_1'
-    };
-    const { agent, toolsJson } = agentEnvFrom(file, hostile);
-    expect(agent).toEqual({ agentKey: 'ak_file', agentId: 'agt_file', tenantId: 'ten_file', policyKey: POLICY_KEY, baseUrl: 'https://api.aithorized.dev/v1', sessionId: 'ses_1' });
-    expect(toolsJson).toBeUndefined();
-  });
-
-  it('without --config the environment is used, as before', () => {
-    expect(agentEnvFrom(undefined, { AITHORIZED_AGENT_ID: 'agt_env' }).agent).toEqual({ agentId: 'agt_env' });
-  });
-
-  it('the hook takes --config with --timeout, and refuses a bare --config', () => {
-    expect(parseHookArgs(['claude-code', '--timeout', '600', '--config', '/etc/aithorized/agent.json'])).toEqual({
-      framework: 'claude-code',
-      hostTimeoutSeconds: 600,
-      configPath: '/etc/aithorized/agent.json'
-    });
-    expect(() => parseHookArgs(['claude-code', '--config'])).toThrow(/--config/);
-  });
-
-  it('a config file missing a field is refused', () => {
-    expect(() => parseAgentConfigFile('{"agentKey":"a"}')).toThrow(/needs agentId/);
-    expect(() => parseAgentConfigFile('nope')).toThrow(/not valid JSON/);
-  });
-});
 
 describe('environment file from the dashboard', () => {
   it('parses KEY=value with quotes, comments and export', () => {
@@ -150,7 +116,7 @@ describe('install --system', () => {
     platform: 'linux' as const,
     user: AGENT,
     nodePath: '/usr/bin/node',
-    packageDir: PKG,
+    packageDir: HOOK_PKG,
     version: '0.1.0',
     timeoutSeconds: 600,
     profile: 'balanced' as const,
@@ -259,7 +225,7 @@ describe('install --system with a config managed elsewhere (a Docker secret)', (
           platform: 'linux',
           user: AGENT,
           nodePath: '/usr/bin/node',
-          packageDir: PKG,
+          packageDir: HOOK_PKG,
           version: '0.1.0',
           timeoutSeconds: 600,
           profile: 'balanced',
@@ -274,7 +240,7 @@ describe('install --system with a config managed elsewhere (a Docker secret)', (
       expect(JSON.parse(r.managedSettings).permissions.deny).toContain('Edit(//run/secrets/**)');
       expect(() =>
         installSystem(
-          { platform: 'linux', user: AGENT, nodePath: '/usr/bin/node', packageDir: PKG, version: '0.1.0', timeoutSeconds: 600, profile: 'balanced', managedHooksOnly: false, agentConfig: { path: 'relative' }, root },
+          { platform: 'linux', user: AGENT, nodePath: '/usr/bin/node', packageDir: HOOK_PKG, version: '0.1.0', timeoutSeconds: 600, profile: 'balanced', managedHooksOnly: false, agentConfig: { path: 'relative' }, root },
           { fs: probe(), isRoot: true, log: () => {}, now: () => 1 }
         )
       ).toThrow(/absolute/);
@@ -285,8 +251,7 @@ describe('install --system with a config managed elsewhere (a Docker secret)', (
 });
 
 describe('doctor and the Claude Code version', () => {
-  it('compares versions', async () => {
-    const { versionAtLeast, MIN_CLAUDE_CODE } = await import('../src/admin/doctor.js');
+  it('compares versions', () => {
     expect(versionAtLeast('2.1.332 (Claude Code)', MIN_CLAUDE_CODE)).toBe(true);
     expect(versionAtLeast('2.1.295', MIN_CLAUDE_CODE)).toBe(true);
     expect(versionAtLeast('2.1.294', MIN_CLAUDE_CODE)).toBe(false);
@@ -315,7 +280,7 @@ describe('doctor with Claude Code present', () => {
 
 describe('install --hermes and doctor --hermes', () => {
   it('ensures hook_callback_timeout in config.yaml without duplicating keys', async () => {
-    const { ensureHermesTimeout, hasHermesTimeout } = await import('../src/admin/install-hermes.js');
+    const { ensureHermesTimeout, hasHermesTimeout } = await import('../src/install-hermes.js');
     expect(hasHermesTimeout('plugins:\n  hook_callback_timeout: 600\n')).toBe(true);
     expect(hasHermesTimeout('plugins:\n  hook_callback_timeout: 30\n')).toBe(false);
     expect(ensureHermesTimeout('')).toEqual({ updated: 'plugins:\n  hook_callback_timeout: 600\n', changed: true });
@@ -331,8 +296,8 @@ describe('install --hermes and doctor --hermes', () => {
   });
 
   it('installs plugin, updates config.yaml, validates env-file, writes systemd drop-ins, and passes doctor --hermes', async () => {
-    const { installHermes } = await import('../src/admin/install-hermes.js');
-    const { runHermesDoctor } = await import('../src/admin/doctor-hermes.js');
+    const { installHermes } = await import('../src/install-hermes.js');
+    const { runHermesDoctor } = await import('../src/doctor-hermes.js');
     const homeDir = mkdtempSync(join(tmpdir(), 'az-hermes-home-'));
     try {
       const srcEnv = join(homeDir, 'tmp-agent.env');
@@ -343,7 +308,7 @@ describe('install --hermes and doctor --hermes', () => {
 
       const lines: string[] = [];
       const res = installHermes(
-        { packageDir: PKG, homeDir, envFile: srcEnv, systemd: true },
+        { packageDir: CLI_PKG, homeDir, envFile: srcEnv, systemd: true },
         (l) => lines.push(l)
       );
       expect(res.timeoutChanged).toBe(true);

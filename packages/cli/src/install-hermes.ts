@@ -90,7 +90,7 @@ export function installHermes(opts: HermesInstallOptions, log: (line: string) =>
   const sourceDir = existsSync(distSource) ? distSource : repoSource;
   for (const file of PLUGIN_FILES) {
     if (!existsSync(join(sourceDir, file))) {
-      throw new Error(`Hermes plugin file missing at ${join(sourceDir, file)}. Reinstall @aithorized/hook or copy packages/hermes/aithorized manually.`);
+      throw new Error(`Hermes plugin file missing at ${join(sourceDir, file)}. Reinstall @aithorized/cli or copy packages/hermes/aithorized manually.`);
     }
   }
 

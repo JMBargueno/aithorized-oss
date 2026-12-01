@@ -1,5 +1,5 @@
 import { posix } from 'node:path';
-import { parseAgentConfigFile } from '../config-file.js';
+import { parseAgentConfigFile } from '@aithorized/sdk';
 import { aithorizedHooksIn } from './managed.js';
 import { chainOf, systemPaths } from './platform.js';
 

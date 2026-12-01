@@ -29,7 +29,8 @@ import {
   AithorizedRejectedError,
   AithorizedVerificationError,
   AithorizedWaitTooLongError,
-  isRetryableCreateError
+  isRetryableCreateError,
+  type PermissionHint
 } from './errors.js';
 import { PolicySource } from './policy-source.js';
 import { ObservationQueue } from './observations.js';
@@ -45,7 +46,7 @@ import type {
 } from './types.js';
 import { toCorePinnedKeys } from './types.js';
 
-const SDK_VERSION = '0.1.1';
+const SDK_VERSION = '0.1.4';
 const DEFAULT_BASE_URL = 'https://api.aithorized.dev/v1';
 
 export interface GuardCallOptions {
@@ -310,7 +311,7 @@ export class Aithorized {
       case 'DENY':
         if (result.reason === 'KILL_SWITCH') throw new AithorizedKillSwitchError(action);
         if (result.reason === 'CIRCUIT_BREAKER') throw new AithorizedCircuitBrokenError(action);
-        throw new AithorizedDeniedError(action, result.ruleId);
+        throw new AithorizedDeniedError(action, result.ruleId, permissionHintFor(args, result));
       case 'REQUIRE_APPROVAL':
         if (pause?.mode === 'AUTO_DENY') {
           throw new AithorizedDeniedError(action, 'auto-deny');
@@ -473,12 +474,13 @@ export class Aithorized {
     }
     const deadline = createLocalDeadline(expiresAt, { clockSkewAllowanceMs: this.clockSkewAllowanceMs, now: this.now });
     const terminal = await this.waitForTerminal(create.id, deadline);
-    if (terminal.event === 'expired') throw new AithorizedExpiredError(action, create.id);
+    const hint = permissionHintFor(args, result);
+    if (terminal.event === 'expired') throw new AithorizedExpiredError(action, create.id, hint);
     if (terminal.event === 'killed') throw new AithorizedKillSwitchError(action, create.id);
 
     const bundle = await this.transport.decisionBundle(create.id);
     if (bundle.status === 'REJECTED') throw new AithorizedRejectedError(action, bundle.rejectionFeedback ?? '', create.id);
-    if (bundle.status === 'EXPIRED') throw new AithorizedExpiredError(action, create.id);
+    if (bundle.status === 'EXPIRED') throw new AithorizedExpiredError(action, create.id, hint);
     if (bundle.status === 'CIRCUIT_BROKEN') throw new AithorizedCircuitBrokenError(action, create.id);
     if (bundle.status !== 'APPROVED' && bundle.status !== 'MODIFIED_APPROVED') {
       throw new AithorizedVerificationError(action, 'BAD_STATUS', create.id);
@@ -557,6 +559,17 @@ export class Aithorized {
     if (err instanceof AithorizedHttpError) return err;
     return new AithorizedHttpError(0, 'UNAVAILABLE', `create request failed: ${err instanceof Error ? err.message : String(err)}`);
   }
+}
+
+function permissionHintFor(args: unknown, result: EvalResult): PermissionHint {
+  const argKeys = args !== null && typeof args === 'object' && !Array.isArray(args) ? Object.keys(args) : undefined;
+  return {
+    reason: result.reason,
+    ...(result.ruleId ? { ruleId: result.ruleId } : {}),
+    ...(result.riskLevel ? { riskLevel: result.riskLevel } : {}),
+    ...(argKeys && argKeys.length > 0 ? { argKeys } : {}),
+    ...(result.degraded ? { degraded: true } : {})
+  };
 }
 
 function sleepAbortable(ms: number, signal: AbortSignal): Promise<void> {

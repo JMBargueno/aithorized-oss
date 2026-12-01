@@ -21,7 +21,6 @@ import {
   Aithorized,
   AithorizedCircuitBrokenError,
   AithorizedDeniedError,
-  AithorizedExpiredError,
   AithorizedHttpError,
   AithorizedKillSwitchError,
   AithorizedSuspendedError,
@@ -357,7 +356,16 @@ describe('@aithorized/sdk guard lifecycle', () => {
     const op = az.withApproval({ action: 'stripe.refund' }, async () => {
       ran = true;
     });
-    await expect(op({ chargeId: 'ch_1', amount: 1 })).rejects.toBeInstanceOf(AithorizedExpiredError);
+    await expect(op({ chargeId: 'ch_1', amount: 1 })).rejects.toMatchObject({
+      name: 'AithorizedExpiredError',
+      permissionHint: {
+        reason: 'APPROVAL_RULE',
+        ruleId: 'refund',
+        riskLevel: 'HIGH',
+        argKeys: ['chargeId', 'amount']
+      },
+      message: expect.stringContaining('Tool `stripe.refund` (args: chargeId, amount) matched rule `refund`')
+    });
     expect(ran).toBe(false);
   });
 

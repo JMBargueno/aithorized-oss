@@ -15,13 +15,13 @@ export type { ClaudePreToolUsePayload } from './payload.js';
 export { allowOutput, denyOutput } from './output.js';
 export type { HookOutput, HookSpecificOutput, PermissionDecision } from './output.js';
 
-export { aithorizedConfigFromEnv, parseToolsJson } from './config.js';
-export type { AithorizedEnv } from './config.js';
+export { aithorizedConfigFromEnv, parsePolicyKey, parseToolsJson } from '@aithorized/sdk';
+export type { AithorizedEnv } from '@aithorized/sdk';
 
 export { readStdin, runHookCli } from './cli.js';
 
 export { parseGenericPayload, runGeneric } from './generic.js';
 export type { GenericDecision, GenericPayload } from './generic.js';
 
-export { agentEnvFrom, parseAgentConfigFile, readAgentConfigFile } from './config-file.js';
-export type { AgentConfigFile } from './config-file.js';
+export { agentEnvFrom, parseAgentConfigFile, readAgentConfigFile } from '@aithorized/sdk';
+export type { AgentConfigFile } from '@aithorized/sdk';

@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { HELP_TEXT, main } from '../src/admin/main.js';
-import { compareSemver, parseNpmListJson, runUpdate, type UpdateDeps } from '../src/admin/update.js';
+import { HELP_TEXT, main } from '../src/main.js';
+import { compareSemver, parseNpmListJson, runUpdate, type UpdateDeps } from '../src/update.js';
 
 function makeDeps(overrides: Partial<UpdateDeps> = {}): { deps: UpdateDeps; logs: string[]; installedCalls: string[][]; syncedHermes: Array<{ dir: string; dryRun: boolean }> } {
   const logs: string[] = [];

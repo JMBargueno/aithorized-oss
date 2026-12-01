@@ -21,6 +21,31 @@ importers:
         specifier: ^8.74.0
         version: 8.74.0(eslint@10.16.0)(typescript@5.9.3)
 
+  packages/cli:
+    dependencies:
+      '@aithorized/hook':
+        specifier: workspace:*
+        version: link:../hook
+      '@aithorized/sdk':
+        specifier: workspace:*
+        version: link:../sdk
+    devDependencies:
+      '@types/node':
+        specifier: ^22.0.0
+        version: 22.20.7
+      esbuild:
+        specifier: ^0.28.2
+        version: 0.28.2
+      tsx:
+        specifier: ^4.19.0
+        version: 4.23.15
+      typescript:
+        specifier: ^5.6.0
+        version: 5.9.3
+      vitest:
+        specifier: ^2.1.0
+        version: 2.1.9(@types/node@22.20.7)
+
   packages/core:
     dependencies:
       yaml:
@@ -103,9 +128,6 @@ importers:
       '@aithorized/core':
         specifier: workspace:*
         version: link:../core
-      '@aithorized/hook':
-        specifier: workspace:*
-        version: link:../hook
       '@aithorized/sdk':
         specifier: workspace:*
         version: link:../sdk

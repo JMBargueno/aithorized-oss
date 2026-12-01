@@ -1,0 +1,49 @@
+{
+  "name": "@aithorized/cli",
+  "version": "0.1.1",
+  "description": "Admin CLI for aithorized (`aithorized install --system`, `aithorized doctor`, `aithorized uninstall --system`).",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "exports": {
+    ".": "./src/main.ts",
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "aithorized": "./bin/aithorized.js"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node scripts/build.mjs && vitest run",
+    "prepack": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "@aithorized/hook": "workspace:*",
+    "@aithorized/sdk": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.0",
+    "vitest": "^2.1.0"
+  },
+  "files": [
+    "bin",
+    "dist",
+    "src",
+    "README.md"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/JMBargueno/aithorized-oss.git",
+    "directory": "packages/cli"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

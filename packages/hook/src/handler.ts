@@ -1,16 +1,9 @@
 import type { EditableField } from '@aithorized/core';
-import type { DryRunPreview, GuardCallOptions, GuardOutcome } from '@aithorized/sdk';
+import type { DryRunPreview, Guard, GuardCallOptions } from '@aithorized/sdk';
 import { allowOutput, denyOutput, type HookOutput } from './output.js';
 import type { ClaudePreToolUsePayload } from './payload.js';
 
-/**
- * The guard seam. `Aithorized` from `@aithorized/sdk` satisfies it; tests
- * inject a fake. Every tool call is evaluated here — the LLM never decides
- * whether a call is protected (docs/02 section 1, zero-trust).
- */
-export interface Guard {
-  guard(action: string, args: unknown, options?: GuardCallOptions): Promise<GuardOutcome>;
-}
+export type { Guard };
 
 /** Per-tool guard overrides keyed by tool name. */
 export interface ToolGuardOptions {
