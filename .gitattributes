@@ -1,0 +1,5 @@
+* text=auto
+
+# Shell scripts and command launchers start with a shebang: a CRLF there breaks them on Unix.
+*.sh text eol=lf
+packages/*/bin/*.js text eol=lf

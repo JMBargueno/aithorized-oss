@@ -1,0 +1,152 @@
+/**
+ * Policy types (docs/02-architecture.md section 3.4).
+ *
+ * Policies are evaluated deterministically and locally. The backend
+ * re-evaluates the same bundle and can only escalate risk, never lower it.
+ */
+
+export type RiskLevel = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+
+export type Effect = 'ALLOW' | 'OBSERVE' | 'REQUIRE_APPROVAL' | 'DENY';
+
+export type UnmatchedDefault = 'ALLOW' | 'OBSERVE' | 'REQUIRE_APPROVAL';
+
+/** Argument predicate; every defined condition must hold (AND). */
+export interface ArgPredicate {
+  eq?: unknown;
+  gt?: number;
+  gte?: number;
+  lt?: number;
+  lte?: number;
+  regex?: string;
+  glob?: string;
+  notGlob?: string;
+}
+
+export interface RuleMatch {
+  /** Tool-name glob (e.g. "sql.*", "stripe.refund"). */
+  tool: string;
+  /** Predicates keyed by first-level payload argument name. */
+  args?: Record<string, ArgPredicate>;
+}
+
+export interface PolicyRule {
+  id: string;
+  match: RuleMatch;
+  effect: Effect;
+  /** Required for effect REQUIRE_APPROVAL. */
+  riskLevel?: RiskLevel;
+  /** Default 1, range [1, 10]. */
+  approversRequired?: number;
+  /** Default from defaults.ttlSeconds, clamped to [30, 3600]. */
+  ttlSeconds?: number;
+}
+
+export interface PolicyDefaults {
+  /** What unmatched calls do: ALLOW, OBSERVE (shadow) or REQUIRE_APPROVAL (strict). */
+  unmatched: UnmatchedDefault;
+  ttlSeconds: number;
+}
+
+export interface PolicyDocument {
+  version?: number | undefined;
+  defaults: PolicyDefaults;
+  rules: PolicyRule[];
+  /** Bundle only; local documents may carry auto-rules too. */
+  autoRules?: AutoRule[] | undefined;
+}
+
+/**
+ * Temporary auto-approval rule (docs/03 section 3.4, FR-3.3).
+ * Time-boxed (<= 24 h from creation), capped uses, and can never cover
+ * CRITICAL risk.
+ */
+export interface AutoRule {
+  id: string;
+  match: RuleMatch;
+  /** Empty or absent means all agents. */
+  agentIds?: string[];
+  /** Never CRITICAL. A rule does not cover calls with risk above this. */
+  maxRiskLevel?: RiskLevel;
+  /** RFC 3339 timestamp; the rule is inactive from this moment on. */
+  expiresAt: string;
+  maxUses?: number;
+  /** Uses consumed so far (supplied by the caller; 0 by default). */
+  uses?: number;
+}
+
+/**
+ * A human-signed pause of the guardrail (replaces the local kill-switch file of spec 005). Set only by a
+ * STRONG-signed `pause.activate` from an OWNER or ADMIN phone, carried in the signed bundle, never in a policy
+ * document (so no YAML, dashboard edit or local policy can add one). While active for an agent, the interception
+ * layer does not gate its calls. It ends at `until` (at most 24 h after it was set) or when resumed.
+ */
+export interface Pause {
+  id: string;
+  /** RFC 3339: the pause is over from this moment on. */
+  until: string;
+  /** Empty or absent means every agent of the tenant. */
+  agentIds?: string[];
+  /** User who signed it. */
+  by?: string;
+}
+
+/** Signed policy bundle as returned by GET /v1/policies/bundle. */
+export interface PolicyBundle extends PolicyDocument {
+  signature: string; // base64url Ed25519 over JCS(bundle without "signature")
+  keyId: string;
+  /** Absent when nothing is paused (the field is never sent as null). */
+  pause?: Pause | undefined;
+}
+
+/**
+ * The policy actually in force after merge/degradation
+ * (see merge.ts / bundle.ts). `degraded` marks policies produced from a
+ * stale, missing or invalid bundle.
+ */
+export interface EffectivePolicy extends PolicyDocument {
+  autoRules: AutoRule[];
+  /** Only from a valid (verified, fresh) bundle; a degraded policy never carries one. */
+  pause?: Pause | undefined;
+  degraded?: boolean | undefined;
+  /** Why the policy is degraded (for audit/reporting). */
+  degradeReason?: 'STALE' | 'INVALID' | 'MISSING' | undefined;
+}
+
+export interface EvalInput {
+  /** Verified tool identifier (set by the interception layer, never the LLM). */
+  tool: string;
+  args?: Record<string, unknown>;
+  agentId?: string;
+  environment?: string;
+  /** Current time in ms epoch. */
+  nowMs: number;
+}
+
+export interface EvalFlags {
+  /** Tenant (or scope) Kill Switch is active. */
+  killSwitchActive?: boolean;
+  /** Circuit breaker state of the agent. */
+  breakerState?: 'ACTIVE' | 'FROZEN';
+}
+
+export type EvalReason =
+  | 'KILL_SWITCH'
+  | 'CIRCUIT_BREAKER'
+  | 'DENY_RULE'
+  | 'AUTO_RULE'
+  | 'APPROVAL_RULE'
+  | 'OBSERVE_RULE'
+  | 'DEFAULT';
+
+export interface EvalResult {
+  effect: Effect;
+  reason: EvalReason;
+  ruleId?: string;
+  autoRuleId?: string;
+  riskLevel?: RiskLevel;
+  approversRequired?: number;
+  ttlSeconds?: number;
+  /** True when a degraded (stale/missing/invalid) policy was in force. */
+  degraded?: boolean;
+}

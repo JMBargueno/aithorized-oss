@@ -1,0 +1,45 @@
+{
+  "name": "@aithorized/openclaw",
+  "version": "0.1.0",
+  "description": "OpenClaw plugin for aithorized: a before_tool_call policy hook that makes tool calls wait for a signed human approval on a phone, fail closed.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=24.16.0"
+  },
+  "exports": {
+    ".": "./dist/index.js",
+    "./package.json": "./package.json"
+  },
+  "openclaw": {
+    "extensions": [
+      "./dist/index.js"
+    ]
+  },
+  "files": [
+    "dist",
+    "openclaw.plugin.json",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node scripts/build.mjs && vitest run",
+    "prepack": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint ."
+  },
+  "devDependencies": {
+    "@aithorized/core": "workspace:*",
+    "@aithorized/hook": "workspace:*",
+    "@aithorized/sdk": "workspace:*",
+    "@types/node": "^22.0.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.6.0",
+    "vitest": "^2.1.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/JMBargueno/aithorized-oss.git",
+    "directory": "packages/openclaw"
+  }
+}

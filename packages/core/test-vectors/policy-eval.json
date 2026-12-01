@@ -1,0 +1,424 @@
+{
+  "$schema": "aithorized/test-vector/v1",
+  "name": "policy-eval",
+  "description": "Deterministic policy evaluation (docs/02 section 3.4). Order: kill switch -> breaker -> DENY -> auto-rules -> REQUIRE_APPROVAL -> OBSERVE -> default.",
+  "policy": {
+    "version": 14,
+    "defaults": {
+      "unmatched": "ALLOW",
+      "ttlSeconds": 300
+    },
+    "rules": [
+      {
+        "id": "sql-block-drop",
+        "match": {
+          "tool": "sql.*",
+          "args": {
+            "query": {
+              "regex": "(?i)\\bdrop\\b"
+            }
+          }
+        },
+        "effect": "DENY"
+      },
+      {
+        "id": "sql-destructive",
+        "match": {
+          "tool": "sql.*",
+          "args": {
+            "query": {
+              "regex": "(?i)\\b(drop|truncate|delete|alter)\\b"
+            }
+          }
+        },
+        "effect": "REQUIRE_APPROVAL",
+        "riskLevel": "CRITICAL"
+      },
+      {
+        "id": "stripe-refund-large",
+        "match": {
+          "tool": "stripe.refund",
+          "args": {
+            "amount": {
+              "gt": 10000
+            }
+          }
+        },
+        "effect": "REQUIRE_APPROVAL",
+        "riskLevel": "HIGH"
+      },
+      {
+        "id": "stripe-refund-any",
+        "match": {
+          "tool": "stripe.refund"
+        },
+        "effect": "OBSERVE"
+      },
+      {
+        "id": "fs-delete-outside-tmp",
+        "match": {
+          "tool": "fs.delete",
+          "args": {
+            "path": {
+              "notGlob": "/tmp/**"
+            }
+          }
+        },
+        "effect": "REQUIRE_APPROVAL",
+        "riskLevel": "HIGH",
+        "approversRequired": 1,
+        "ttlSeconds": 600
+      },
+      {
+        "id": "fs-delete-any",
+        "match": {
+          "tool": "fs.delete"
+        },
+        "effect": "OBSERVE"
+      },
+      {
+        "id": "git-push-approve",
+        "match": {
+          "tool": "git.push"
+        },
+        "effect": "REQUIRE_APPROVAL",
+        "riskLevel": "MEDIUM"
+      },
+      {
+        "id": "slow-op",
+        "match": {
+          "tool": "slow.op"
+        },
+        "effect": "REQUIRE_APPROVAL",
+        "riskLevel": "MEDIUM",
+        "ttlSeconds": 7200
+      },
+      {
+        "id": "ping-deny",
+        "match": {
+          "tool": "ping"
+        },
+        "effect": "DENY"
+      }
+    ],
+    "autoRules": [
+      {
+        "id": "ar-git-push-staging",
+        "match": {
+          "tool": "git.push",
+          "args": {
+            "remote": {
+              "eq": "origin"
+            },
+            "branch": {
+              "glob": "staging/**"
+            }
+          }
+        },
+        "agentIds": [
+          "agt_01JDCODER"
+        ],
+        "maxRiskLevel": "MEDIUM",
+        "expiresAt": "2026-12-01T00:00:00.000Z",
+        "maxUses": 50,
+        "uses": 12
+      },
+      {
+        "id": "ar-slow-maxed",
+        "match": {
+          "tool": "slow.op"
+        },
+        "agentIds": [
+          "agt_01JDCODER"
+        ],
+        "maxRiskLevel": "MEDIUM",
+        "expiresAt": "2026-12-01T00:00:00.000Z",
+        "maxUses": 5,
+        "uses": 5
+      }
+    ]
+  },
+  "vectors": [
+    {
+      "name": "kill-switch",
+      "input": {
+        "tool": "stripe.refund",
+        "args": {
+          "amount": 45000
+        },
+        "agentId": "agt_01JDBILLINGBOT",
+        "nowMs": 1795773600000
+      },
+      "flags": {
+        "killSwitchActive": true
+      },
+      "expected": {
+        "effect": "DENY",
+        "reason": "KILL_SWITCH"
+      }
+    },
+    {
+      "name": "breaker-frozen",
+      "input": {
+        "tool": "stripe.refund",
+        "args": {
+          "amount": 45000
+        },
+        "agentId": "agt_01JDBILLINGBOT",
+        "nowMs": 1795773600000
+      },
+      "flags": {
+        "breakerState": "FROZEN"
+      },
+      "expected": {
+        "effect": "DENY",
+        "reason": "CIRCUIT_BREAKER"
+      }
+    },
+    {
+      "name": "deny-beats-approval",
+      "input": {
+        "tool": "sql.execute",
+        "args": {
+          "query": "DROP TABLE users"
+        },
+        "agentId": "agt_01JDCODER",
+        "environment": "prod",
+        "nowMs": 1795773600000
+      },
+      "flags": {},
+      "expected": {
+        "effect": "DENY",
+        "reason": "DENY_RULE",
+        "ruleId": "sql-block-drop"
+      }
+    },
+    {
+      "name": "approval-critical-sql",
+      "input": {
+        "tool": "sql.execute",
+        "args": {
+          "query": "DELETE FROM sessions WHERE expired"
+        },
+        "agentId": "agt_01JDCODER",
+        "environment": "prod",
+        "nowMs": 1795773600000
+      },
+      "flags": {},
+      "expected": {
+        "effect": "REQUIRE_APPROVAL",
+        "reason": "APPROVAL_RULE",
+        "ruleId": "sql-destructive",
+        "riskLevel": "CRITICAL",
+        "approversRequired": 1,
+        "ttlSeconds": 300
+      }
+    },
+    {
+      "name": "refund-large",
+      "input": {
+        "tool": "stripe.refund",
+        "args": {
+          "amount": 45000
+        },
+        "agentId": "agt_01JDBILLINGBOT",
+        "nowMs": 1795773600000
+      },
+      "flags": {},
+      "expected": {
+        "effect": "REQUIRE_APPROVAL",
+        "reason": "APPROVAL_RULE",
+        "ruleId": "stripe-refund-large",
+        "riskLevel": "HIGH",
+        "approversRequired": 1,
+        "ttlSeconds": 300
+      }
+    },
+    {
+      "name": "refund-observe",
+      "input": {
+        "tool": "stripe.refund",
+        "args": {
+          "amount": 5000
+        },
+        "agentId": "agt_01JDBILLINGBOT",
+        "nowMs": 1795773600000
+      },
+      "flags": {},
+      "expected": {
+        "effect": "OBSERVE",
+        "reason": "OBSERVE_RULE",
+        "ruleId": "stripe-refund-any"
+      }
+    },
+    {
+      "name": "fs-delete-outside-tmp",
+      "input": {
+        "tool": "fs.delete",
+        "args": {
+          "path": "/var/data/x"
+        },
+        "agentId": "agt_01JDCODER",
+        "nowMs": 1795773600000
+      },
+      "flags": {},
+      "expected": {
+        "effect": "REQUIRE_APPROVAL",
+        "reason": "APPROVAL_RULE",
+        "ruleId": "fs-delete-outside-tmp",
+        "riskLevel": "HIGH",
+        "approversRequired": 1,
+        "ttlSeconds": 600
+      }
+    },
+    {
+      "name": "fs-delete-tmp-observe",
+      "input": {
+        "tool": "fs.delete",
+        "args": {
+          "path": "/tmp/x"
+        },
+        "agentId": "agt_01JDCODER",
+        "nowMs": 1795773600000
+      },
+      "flags": {},
+      "expected": {
+        "effect": "OBSERVE",
+        "reason": "OBSERVE_RULE",
+        "ruleId": "fs-delete-any"
+      }
+    },
+    {
+      "name": "auto-rule-allows",
+      "input": {
+        "tool": "git.push",
+        "args": {
+          "remote": "origin",
+          "branch": "staging/feat-x"
+        },
+        "agentId": "agt_01JDCODER",
+        "nowMs": 1795773600000
+      },
+      "flags": {},
+      "expected": {
+        "effect": "ALLOW",
+        "reason": "AUTO_RULE",
+        "ruleId": "git-push-approve",
+        "autoRuleId": "ar-git-push-staging",
+        "riskLevel": "MEDIUM",
+        "approversRequired": 1,
+        "ttlSeconds": 300
+      }
+    },
+    {
+      "name": "auto-rule-agent-scope",
+      "input": {
+        "tool": "git.push",
+        "args": {
+          "remote": "origin",
+          "branch": "staging/feat-x"
+        },
+        "agentId": "agt_OTHER",
+        "nowMs": 1795773600000
+      },
+      "flags": {},
+      "expected": {
+        "effect": "REQUIRE_APPROVAL",
+        "reason": "APPROVAL_RULE",
+        "ruleId": "git-push-approve",
+        "riskLevel": "MEDIUM",
+        "approversRequired": 1,
+        "ttlSeconds": 300
+      }
+    },
+    {
+      "name": "auto-rule-branch-not-covered",
+      "input": {
+        "tool": "git.push",
+        "args": {
+          "remote": "origin",
+          "branch": "prod"
+        },
+        "agentId": "agt_01JDCODER",
+        "nowMs": 1795773600000
+      },
+      "flags": {},
+      "expected": {
+        "effect": "REQUIRE_APPROVAL",
+        "reason": "APPROVAL_RULE",
+        "ruleId": "git-push-approve",
+        "riskLevel": "MEDIUM",
+        "approversRequired": 1,
+        "ttlSeconds": 300
+      }
+    },
+    {
+      "name": "auto-rule-expired",
+      "input": {
+        "tool": "git.push",
+        "args": {
+          "remote": "origin",
+          "branch": "staging/feat-x"
+        },
+        "agentId": "agt_01JDCODER",
+        "nowMs": 1796169600000
+      },
+      "flags": {},
+      "expected": {
+        "effect": "REQUIRE_APPROVAL",
+        "reason": "APPROVAL_RULE",
+        "ruleId": "git-push-approve",
+        "riskLevel": "MEDIUM",
+        "approversRequired": 1,
+        "ttlSeconds": 300
+      }
+    },
+    {
+      "name": "auto-rule-max-uses-and-ttl-clamp",
+      "input": {
+        "tool": "slow.op",
+        "args": {},
+        "agentId": "agt_01JDCODER",
+        "nowMs": 1795773600000
+      },
+      "flags": {},
+      "expected": {
+        "effect": "REQUIRE_APPROVAL",
+        "reason": "APPROVAL_RULE",
+        "ruleId": "slow-op",
+        "riskLevel": "MEDIUM",
+        "approversRequired": 1,
+        "ttlSeconds": 3600
+      }
+    },
+    {
+      "name": "unmatched-allow",
+      "input": {
+        "tool": "other.tool",
+        "args": {},
+        "agentId": "agt_01JDCODER",
+        "nowMs": 1795773600000
+      },
+      "flags": {},
+      "expected": {
+        "effect": "ALLOW",
+        "reason": "DEFAULT"
+      }
+    },
+    {
+      "name": "deny-simple",
+      "input": {
+        "tool": "ping",
+        "args": {},
+        "agentId": "agt_01JDCODER",
+        "nowMs": 1795773600000
+      },
+      "flags": {},
+      "expected": {
+        "effect": "DENY",
+        "reason": "DENY_RULE",
+        "ruleId": "ping-deny"
+      }
+    }
+  ]
+}

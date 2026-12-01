@@ -1,0 +1,168 @@
+{
+  "$schema": "aithorized/test-vector/v1",
+  "name": "signing",
+  "description": "ECDSA P-256 domain-separated signatures (docs/03 sections 1.3-1.4). Signing inputs are UTF-8; signatures are base64url(DER).",
+  "testKey": {
+    "note": "TEST-ONLY fixture key. Never use in production or with real keys.",
+    "privateJwk": {
+      "kty": "EC",
+      "crv": "P-256",
+      "x": "_eaTZYnf1UhL62zgfRZ5fZKlZK4kVC_awufQPXorpPc",
+      "y": "wjlk9XFg7446-78IqCIyeA3Z6u7uMjU7HLCrYcJA_AY",
+      "d": "P5hyjiY-dN5uArXx44aQHYIHUL8OjfatZp-sJG3uz5k"
+    }
+  },
+  "vectors": [
+    {
+      "name": "decision-approve",
+      "domain": "decision",
+      "object": {
+        "v": 1,
+        "tenantId": "ten_01JDTESTTENANT",
+        "requestId": "req_01JDF8Q4M2W0ZK7C3V9N6H5T1R",
+        "decision": "APPROVE",
+        "payloadHash": "sha256:BzS0g7iK06RLkAGC-SQ4WRAYhDbpbMFGraDI_3zmLf0",
+        "finalPayloadHash": "sha256:BzS0g7iK06RLkAGC-SQ4WRAYhDbpbMFGraDI_3zmLf0",
+        "feedbackHash": null,
+        "policyVersion": 14,
+        "signedAt": "2026-11-27T10:16:41.502Z",
+        "nonce": "q8Jt0tqk2s0e6p7xYV3t3w"
+      },
+      "signingInput": "AITHORIZED-DECISION-V1\n{\"decision\":\"APPROVE\",\"feedbackHash\":null,\"finalPayloadHash\":\"sha256:BzS0g7iK06RLkAGC-SQ4WRAYhDbpbMFGraDI_3zmLf0\",\"nonce\":\"q8Jt0tqk2s0e6p7xYV3t3w\",\"payloadHash\":\"sha256:BzS0g7iK06RLkAGC-SQ4WRAYhDbpbMFGraDI_3zmLf0\",\"policyVersion\":14,\"requestId\":\"req_01JDF8Q4M2W0ZK7C3V9N6H5T1R\",\"signedAt\":\"2026-11-27T10:16:41.502Z\",\"tenantId\":\"ten_01JDTESTTENANT\",\"v\":1}",
+      "signature": "MEUCIQDn2MR0y5HwhJHPoAv1qPsG4cwlBYXdQLoI7yy5mVCfNAIgNNnHqvN_7XTDe26aYRw4OFsqD82ggBa6Jh7UZkZliZU"
+    },
+    {
+      "name": "decision-approve-modified",
+      "domain": "decision",
+      "object": {
+        "v": 1,
+        "tenantId": "ten_01JDTESTTENANT",
+        "requestId": "req_01JDF8Q4M2W0ZK7C3V9N6H5T1R",
+        "decision": "APPROVE_MODIFIED",
+        "payloadHash": "sha256:BzS0g7iK06RLkAGC-SQ4WRAYhDbpbMFGraDI_3zmLf0",
+        "finalPayloadHash": "sha256:ZbBYHwoYpOl5MlYFjOcjGwAwmixSjA8cLq7678-Ay-4",
+        "feedbackHash": null,
+        "policyVersion": 14,
+        "signedAt": "2026-11-27T10:16:41.502Z",
+        "nonce": "q8Jt0tqk2s0e6p7xYV3t3w"
+      },
+      "signingInput": "AITHORIZED-DECISION-V1\n{\"decision\":\"APPROVE_MODIFIED\",\"feedbackHash\":null,\"finalPayloadHash\":\"sha256:ZbBYHwoYpOl5MlYFjOcjGwAwmixSjA8cLq7678-Ay-4\",\"nonce\":\"q8Jt0tqk2s0e6p7xYV3t3w\",\"payloadHash\":\"sha256:BzS0g7iK06RLkAGC-SQ4WRAYhDbpbMFGraDI_3zmLf0\",\"policyVersion\":14,\"requestId\":\"req_01JDF8Q4M2W0ZK7C3V9N6H5T1R\",\"signedAt\":\"2026-11-27T10:16:41.502Z\",\"tenantId\":\"ten_01JDTESTTENANT\",\"v\":1}",
+      "signature": "MEQCIAtf4u8mYpvGL9rPVEhukynauR-2qZOxiLy9kOPexdxGAiBOzcXULJ-tE0FOkedZThzuMh4KAANBS5TAbsRF0EX6lw"
+    },
+    {
+      "name": "decision-reject",
+      "domain": "decision",
+      "object": {
+        "v": 1,
+        "tenantId": "ten_01JDTESTTENANT",
+        "requestId": "req_01JDF8Q4M2W0ZK7C3V9N6H5T1R",
+        "decision": "REJECT",
+        "payloadHash": "sha256:BzS0g7iK06RLkAGC-SQ4WRAYhDbpbMFGraDI_3zmLf0",
+        "finalPayloadHash": null,
+        "feedbackHash": "sha256:Cd2PxzaD0w4ZDgYTX_RL-t-E1ym0HTRulsL1ax5oLPw",
+        "policyVersion": 14,
+        "signedAt": "2026-11-27T10:16:41.502Z",
+        "nonce": "q8Jt0tqk2s0e6p7xYV3t3w"
+      },
+      "signingInput": "AITHORIZED-DECISION-V1\n{\"decision\":\"REJECT\",\"feedbackHash\":\"sha256:Cd2PxzaD0w4ZDgYTX_RL-t-E1ym0HTRulsL1ax5oLPw\",\"finalPayloadHash\":null,\"nonce\":\"q8Jt0tqk2s0e6p7xYV3t3w\",\"payloadHash\":\"sha256:BzS0g7iK06RLkAGC-SQ4WRAYhDbpbMFGraDI_3zmLf0\",\"policyVersion\":14,\"requestId\":\"req_01JDF8Q4M2W0ZK7C3V9N6H5T1R\",\"signedAt\":\"2026-11-27T10:16:41.502Z\",\"tenantId\":\"ten_01JDTESTTENANT\",\"v\":1}",
+      "signature": "MEQCIH1Zm8peXk0Ds8C4_UeqxTX_79fnigyuLezCMDWxJSZFAiArTiuLUbV3mx-EAx2Pw8ars7c8je2qWuEUbtA_ZM1XnA"
+    },
+    {
+      "name": "action-autorule-create",
+      "domain": "action",
+      "object": {
+        "v": 1,
+        "type": "autorule.create",
+        "tenantId": "ten_01JDTESTTENANT",
+        "rule": {
+          "match": {
+            "tool": "git.push",
+            "args": {
+              "remote": {
+                "eq": "origin"
+              },
+              "branch": {
+                "glob": "staging/**"
+              }
+            }
+          },
+          "agentIds": [
+            "agt_01JDCODER"
+          ],
+          "maxRiskLevel": "MEDIUM",
+          "expiresAt": "2026-11-27T10:46:00.000Z",
+          "maxUses": 50,
+          "sourceRequestId": "req_01JDF8Q4M2W0ZK7C3V9N6H5T1R"
+        },
+        "signedAt": "2026-11-27T10:16:00.000Z",
+        "nonce": "Zx81q2Lm9vBt4wK7"
+      },
+      "signingInput": "AITHORIZED-ACTION-V1\n{\"nonce\":\"Zx81q2Lm9vBt4wK7\",\"rule\":{\"agentIds\":[\"agt_01JDCODER\"],\"expiresAt\":\"2026-11-27T10:46:00.000Z\",\"match\":{\"args\":{\"branch\":{\"glob\":\"staging/**\"},\"remote\":{\"eq\":\"origin\"}},\"tool\":\"git.push\"},\"maxRiskLevel\":\"MEDIUM\",\"maxUses\":50,\"sourceRequestId\":\"req_01JDF8Q4M2W0ZK7C3V9N6H5T1R\"},\"signedAt\":\"2026-11-27T10:16:00.000Z\",\"tenantId\":\"ten_01JDTESTTENANT\",\"type\":\"autorule.create\",\"v\":1}",
+      "signature": "MEUCIQCusSz69C6EL5T0SlOFWnr0fKHUefmUUTdWSAG5TDHZnQIgWgCd2MhGgxd4HhZG2Le0gpJ2jSiIrCks9nhUZADLPLk"
+    },
+    {
+      "name": "enroll",
+      "domain": "enroll",
+      "challenge": "aithorized-challenge-2026-11-27",
+      "signingInput": "AITHORIZED-ENROLL-V1\naithorized-challenge-2026-11-27",
+      "signature": "MEQCIBc2hxJpFu-BTGK4CERSHouncbujred1P_9o88_yueaKAiBaCf5Dl9Ovhi3BFubAz5GjmU7VQbav91zLsM5HWKGKpg"
+    },
+    {
+      "name": "ws",
+      "domain": "ws",
+      "challenge": "wss-challenge-xyz789",
+      "signingInput": "AITHORIZED-WS-V1\nwss-challenge-xyz789",
+      "signature": "MEQCIALweJX_KClmMw9jf_LS6ur9RiKb872Qb4E84FIXyUJvAiBlUcmaH562Bfew_WdNg_hc-auacGqELIa6qlshk8J61Q"
+    },
+    {
+      "name": "http",
+      "domain": "http",
+      "parts": {
+        "method": "POST",
+        "path": "/v1/requests/req_01JDF8Q4M2W0ZK7C3V9N6H5T1R/decision",
+        "timestamp": "2026-11-27T10:16:41.502Z",
+        "nonce": "q8Jt0tqk2s0e6p7xYV3t3w",
+        "contentSha256": "2LqWlouU5H1eSD5Vjv_tTlSNklyRmAQt8s-amrIIsdk"
+      },
+      "signingInput": "AITHORIZED-HTTP-V1\nPOST\n/v1/requests/req_01JDF8Q4M2W0ZK7C3V9N6H5T1R/decision\n2026-11-27T10:16:41.502Z\nq8Jt0tqk2s0e6p7xYV3t3w\n2LqWlouU5H1eSD5Vjv_tTlSNklyRmAQt8s-amrIIsdk",
+      "signature": "MEUCIQCfLanFfnlxcTvKeoGH6sLBIitAilhTbSdpSKIUS8wPAAIge2J3HAJPTzwXQng98Znm73gKW4AtK_rAYiGq1q5izUQ"
+    }
+  ],
+  "negatives": [
+    {
+      "name": "tampered-object",
+      "description": "Signature over the original object does not verify against a modified object.",
+      "signingInput": "AITHORIZED-DECISION-V1\n{\"decision\":\"APPROVE\",\"feedbackHash\":null,\"finalPayloadHash\":\"sha256:BzS0g7iK06RLkAGC-SQ4WRAYhDbpbMFGraDI_3zmLf0\",\"nonce\":\"q8Jt0tqk2s0e6p7xYV3t3w\",\"payloadHash\":\"sha256:BzS0g7iK06RLkAGC-SQ4WRAYhDbpbMFGraDI_3zmLf0\",\"policyVersion\":14,\"requestId\":\"req_01JDF8Q4M2W0ZK7C3V9N6H5T1RTAMPERED\",\"signedAt\":\"2026-11-27T10:16:41.502Z\",\"tenantId\":\"ten_01JDTESTTENANT\",\"v\":1}",
+      "signature": "MEUCIQDn2MR0y5HwhJHPoAv1qPsG4cwlBYXdQLoI7yy5mVCfNAIgNNnHqvN_7XTDe26aYRw4OFsqD82ggBa6Jh7UZkZliZU",
+      "expect": "verify-false"
+    },
+    {
+      "name": "wrong-domain",
+      "description": "An ACTION-domain signature does not verify against a DECISION signing input.",
+      "signingInput": "AITHORIZED-DECISION-V1\n{\"decision\":\"APPROVE\",\"feedbackHash\":null,\"finalPayloadHash\":\"sha256:BzS0g7iK06RLkAGC-SQ4WRAYhDbpbMFGraDI_3zmLf0\",\"nonce\":\"q8Jt0tqk2s0e6p7xYV3t3w\",\"payloadHash\":\"sha256:BzS0g7iK06RLkAGC-SQ4WRAYhDbpbMFGraDI_3zmLf0\",\"policyVersion\":14,\"requestId\":\"req_01JDF8Q4M2W0ZK7C3V9N6H5T1R\",\"signedAt\":\"2026-11-27T10:16:41.502Z\",\"tenantId\":\"ten_01JDTESTTENANT\",\"v\":1}",
+      "signature": "MEUCIQCusSz69C6EL5T0SlOFWnr0fKHUefmUUTdWSAG5TDHZnQIgWgCd2MhGgxd4HhZG2Le0gpJ2jSiIrCks9nhUZADLPLk",
+      "expect": "verify-false"
+    },
+    {
+      "name": "high-s-normalized",
+      "description": "High-S twin of a valid signature normalizes to its low-S canonical form and verifies (checklist C-05).",
+      "signingInput": "AITHORIZED-DECISION-V1\n{\"decision\":\"APPROVE\",\"feedbackHash\":null,\"finalPayloadHash\":\"sha256:BzS0g7iK06RLkAGC-SQ4WRAYhDbpbMFGraDI_3zmLf0\",\"nonce\":\"q8Jt0tqk2s0e6p7xYV3t3w\",\"payloadHash\":\"sha256:BzS0g7iK06RLkAGC-SQ4WRAYhDbpbMFGraDI_3zmLf0\",\"policyVersion\":14,\"requestId\":\"req_01JDF8Q4M2W0ZK7C3V9N6H5T1R\",\"signedAt\":\"2026-11-27T10:16:41.502Z\",\"tenantId\":\"ten_01JDTESTTENANT\",\"v\":1}",
+      "signature": "MEYCIQDn2MR0y5HwhJHPoAv1qPsG4cwlBYXdQLoI7yy5mVCfNAIhAMsmOFQMgBKMPISRZZ7jx8dhvOrgBpeHys2a9ly1_Zu8",
+      "expect": "verify-true"
+    },
+    {
+      "name": "trailing-der-bytes",
+      "description": "DER with trailing garbage must be rejected.",
+      "signingInput": "AITHORIZED-DECISION-V1\n{\"decision\":\"APPROVE\",\"feedbackHash\":null,\"finalPayloadHash\":\"sha256:BzS0g7iK06RLkAGC-SQ4WRAYhDbpbMFGraDI_3zmLf0\",\"nonce\":\"q8Jt0tqk2s0e6p7xYV3t3w\",\"payloadHash\":\"sha256:BzS0g7iK06RLkAGC-SQ4WRAYhDbpbMFGraDI_3zmLf0\",\"policyVersion\":14,\"requestId\":\"req_01JDF8Q4M2W0ZK7C3V9N6H5T1R\",\"signedAt\":\"2026-11-27T10:16:41.502Z\",\"tenantId\":\"ten_01JDTESTTENANT\",\"v\":1}",
+      "signature": "MEUCIQDn2MR0y5HwhJHPoAv1qPsG4cwlBYXdQLoI7yy5mVCfNAIgNNnHqvN_7XTDe26aYRw4OFsqD82ggBa6Jh7UZkZliZX_",
+      "expect": "bad-der"
+    },
+    {
+      "name": "garbage-base64",
+      "description": "Not base64url at all.",
+      "signingInput": "AITHORIZED-DECISION-V1\n{\"decision\":\"APPROVE\",\"feedbackHash\":null,\"finalPayloadHash\":\"sha256:BzS0g7iK06RLkAGC-SQ4WRAYhDbpbMFGraDI_3zmLf0\",\"nonce\":\"q8Jt0tqk2s0e6p7xYV3t3w\",\"payloadHash\":\"sha256:BzS0g7iK06RLkAGC-SQ4WRAYhDbpbMFGraDI_3zmLf0\",\"policyVersion\":14,\"requestId\":\"req_01JDF8Q4M2W0ZK7C3V9N6H5T1R\",\"signedAt\":\"2026-11-27T10:16:41.502Z\",\"tenantId\":\"ten_01JDTESTTENANT\",\"v\":1}",
+      "signature": "!!!not-base64!!!",
+      "expect": "verify-false"
+    }
+  ]
+}

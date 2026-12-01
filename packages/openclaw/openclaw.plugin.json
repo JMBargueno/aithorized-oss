@@ -1,0 +1,53 @@
+{
+  "id": "aithorized",
+  "name": "aithorized",
+  "description": "Every tool call waits for a signed human approval on a phone, when your aithorized policy says so.",
+  "activation": {
+    "onCapabilities": [
+      "hook"
+    ]
+  },
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "configFile": {
+        "type": "string",
+        "description": "Read the agent config only from this JSON file (the hook's --config file), never from the environment."
+      },
+      "agentKey": {
+        "type": "string",
+        "description": "AITHORIZED_AGENT_KEY. Use a secret reference such as \"env:AITHORIZED_AGENT_KEY\"."
+      },
+      "agentId": {
+        "type": "string",
+        "description": "AITHORIZED_AGENT_ID (agt_…)."
+      },
+      "tenantId": {
+        "type": "string",
+        "description": "AITHORIZED_TENANT_ID (ten_…)."
+      },
+      "policyKey": {
+        "type": "string",
+        "description": "AITHORIZED_POLICY_KEY: the pinned policy key, as the dashboard shows it."
+      },
+      "baseUrl": {
+        "type": "string",
+        "description": "Defaults to https://api.aithorized.dev/v1."
+      },
+      "environment": {
+        "type": "string",
+        "description": "A tag such as prod, shown on the phone and usable in policies."
+      },
+      "sessionId": {
+        "type": "string"
+      },
+      "decisionBudgetMs": {
+        "type": "number",
+        "minimum": 1000,
+        "maximum": 590000,
+        "description": "How long to wait for a human before blocking. Default 590000."
+      }
+    }
+  }
+}

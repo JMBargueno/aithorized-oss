@@ -1,0 +1,15 @@
+{
+  "name": "@aithorized/hermes",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Hermes Agent plugin for aithorized (Python): a pre_tool_call hook that runs aithorized-hook generic and blocks unless a signed human approval says go.",
+  "license": "MIT",
+  "scripts": {
+    "test": "node scripts/test.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/JMBargueno/aithorized-oss.git",
+    "directory": "packages/hermes"
+  }
+}

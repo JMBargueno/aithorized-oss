@@ -1,0 +1,67 @@
+{
+  "name": "@aithorized/core",
+  "version": "0.1.0",
+  "description": "Deterministic crypto core and policy engine for aithorized (JCS RFC 8785, payload hashing, domain-separated ECDSA/Ed25519 signatures, fail-closed policy evaluation).",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./policy": "./src/policy/browser.ts",
+    "./kill-switch": "./src/kill-switch.ts",
+    "./vectors": "./src/vectors.ts",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "tsc -p tsconfig.build.json",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "vectors": "tsx scripts/generate-vectors.ts"
+  },
+  "dependencies": {
+    "yaml": "^2.6.0",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "json-canon": "^1.0.1",
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.0",
+    "vitest": "^2.1.0"
+  },
+  "files": [
+    "dist",
+    "test-vectors"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/JMBargueno/aithorized-oss.git",
+    "directory": "packages/core"
+  },
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./policy": {
+        "types": "./dist/policy/browser.d.ts",
+        "default": "./dist/policy/browser.js"
+      },
+      "./kill-switch": {
+        "types": "./dist/kill-switch.d.ts",
+        "default": "./dist/kill-switch.js"
+      },
+      "./vectors": {
+        "types": "./dist/vectors.d.ts",
+        "default": "./dist/vectors.js"
+      },
+      "./package.json": "./package.json"
+    }
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "name": "@aithorized/mcp-proxy",
+  "version": "0.1.0",
+  "description": "MCP proxy for aithorized: wraps downstream MCP servers (stdio or Streamable HTTP) and re-exposes their tools unchanged, intercepting tools/call with the aithorized fail-closed approval lifecycle (credential isolation).",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "aithorized-mcp-proxy": "./bin/mcp-proxy.js"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "prepack": "node scripts/build.mjs"
+  },
+  "dependencies": {
+    "@aithorized/core": "workspace:*",
+    "@aithorized/sdk": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.0",
+    "vitest": "^2.1.0",
+    "esbuild": "^0.28.2"
+  },
+  "files": [
+    "bin",
+    "dist"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/JMBargueno/aithorized-oss.git",
+    "directory": "packages/mcp-proxy"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

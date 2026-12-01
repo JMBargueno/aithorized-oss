@@ -1,0 +1,283 @@
+{
+  "$schema": "aithorized/test-vector/v1",
+  "name": "jcs",
+  "description": "RFC 8785 JCS canonicalization. Expected values for the RFC samples are transcribed from the RFC text; number samples are from Appendix B.",
+  "vectors": [
+    {
+      "name": "literal-true",
+      "input": true,
+      "expected": "true"
+    },
+    {
+      "name": "literal-false",
+      "input": false,
+      "expected": "false"
+    },
+    {
+      "name": "literal-null",
+      "input": null,
+      "expected": "null"
+    },
+    {
+      "name": "empty-object",
+      "input": {},
+      "expected": "{}"
+    },
+    {
+      "name": "empty-array",
+      "input": [],
+      "expected": "[]"
+    },
+    {
+      "name": "simple-object",
+      "input": {
+        "foo": "bar"
+      },
+      "expected": "{\"foo\":\"bar\"}"
+    },
+    {
+      "name": "rfc8785-sort-sample",
+      "input": {
+        "1": "One",
+        "€": "Euro Sign",
+        "\r": "Carriage Return",
+        "דּ": "Hebrew Letter Dalet With Dagesh",
+        "😀": "Emoji: Grinning Face",
+        "": "Control",
+        "ö": "Latin Small Letter O With Diaeresis"
+      },
+      "expected": "{\"\\r\":\"Carriage Return\",\"1\":\"One\",\"\":\"Control\",\"ö\":\"Latin Small Letter O With Diaeresis\",\"€\":\"Euro Sign\",\"😀\":\"Emoji: Grinning Face\",\"דּ\":\"Hebrew Letter Dalet With Dagesh\"}"
+    },
+    {
+      "name": "rfc8785-primitives-sample",
+      "input": {
+        "numbers": [
+          333333333.3333333,
+          1e+30,
+          4.5,
+          0.002,
+          1e-27
+        ],
+        "string": "€$\u000f\nA'B\"\\\\\"/",
+        "literals": [
+          null,
+          true,
+          false
+        ]
+      },
+      "expected": "{\"literals\":[null,true,false],\"numbers\":[333333333.3333333,1e+30,4.5,0.002,1e-27],\"string\":\"€$\\u000f\\nA'B\\\"\\\\\\\\\\\"/\"}"
+    },
+    {
+      "name": "number-0",
+      "input": {
+        "n": 0
+      },
+      "expected": "{\"n\":0}"
+    },
+    {
+      "name": "number-1",
+      "input": {
+        "n": 0
+      },
+      "expected": "{\"n\":0}"
+    },
+    {
+      "name": "number-2",
+      "input": {
+        "n": 5e-324
+      },
+      "expected": "{\"n\":5e-324}"
+    },
+    {
+      "name": "number-3",
+      "input": {
+        "n": -5e-324
+      },
+      "expected": "{\"n\":-5e-324}"
+    },
+    {
+      "name": "number-4",
+      "input": {
+        "n": 1.7976931348623157e+308
+      },
+      "expected": "{\"n\":1.7976931348623157e+308}"
+    },
+    {
+      "name": "number-5",
+      "input": {
+        "n": -1.7976931348623157e+308
+      },
+      "expected": "{\"n\":-1.7976931348623157e+308}"
+    },
+    {
+      "name": "number-6",
+      "input": {
+        "n": 9007199254740992
+      },
+      "expected": "{\"n\":9007199254740992}"
+    },
+    {
+      "name": "number-7",
+      "input": {
+        "n": -9007199254740992
+      },
+      "expected": "{\"n\":-9007199254740992}"
+    },
+    {
+      "name": "number-8",
+      "input": {
+        "n": 295147905179352830000
+      },
+      "expected": "{\"n\":295147905179352830000}"
+    },
+    {
+      "name": "number-9",
+      "input": {
+        "n": 9.999999999999997e+22
+      },
+      "expected": "{\"n\":9.999999999999997e+22}"
+    },
+    {
+      "name": "number-10",
+      "input": {
+        "n": 1e+23
+      },
+      "expected": "{\"n\":1e+23}"
+    },
+    {
+      "name": "number-11",
+      "input": {
+        "n": 1.0000000000000001e+23
+      },
+      "expected": "{\"n\":1.0000000000000001e+23}"
+    },
+    {
+      "name": "number-12",
+      "input": {
+        "n": 999999999999999700000
+      },
+      "expected": "{\"n\":999999999999999700000}"
+    },
+    {
+      "name": "number-13",
+      "input": {
+        "n": 999999999999999900000
+      },
+      "expected": "{\"n\":999999999999999900000}"
+    },
+    {
+      "name": "number-14",
+      "input": {
+        "n": 1e+21
+      },
+      "expected": "{\"n\":1e+21}"
+    },
+    {
+      "name": "number-15",
+      "input": {
+        "n": 9.999999999999997e-7
+      },
+      "expected": "{\"n\":9.999999999999997e-7}"
+    },
+    {
+      "name": "number-16",
+      "input": {
+        "n": 0.000001
+      },
+      "expected": "{\"n\":0.000001}"
+    },
+    {
+      "name": "number-17",
+      "input": {
+        "n": 333333333.3333332
+      },
+      "expected": "{\"n\":333333333.3333332}"
+    },
+    {
+      "name": "number-18",
+      "input": {
+        "n": 333333333.33333325
+      },
+      "expected": "{\"n\":333333333.33333325}"
+    },
+    {
+      "name": "number-19",
+      "input": {
+        "n": 333333333.3333333
+      },
+      "expected": "{\"n\":333333333.3333333}"
+    },
+    {
+      "name": "number-20",
+      "input": {
+        "n": 333333333.3333334
+      },
+      "expected": "{\"n\":333333333.3333334}"
+    },
+    {
+      "name": "number-21",
+      "input": {
+        "n": 333333333.33333343
+      },
+      "expected": "{\"n\":333333333.33333343}"
+    },
+    {
+      "name": "number-22",
+      "input": {
+        "n": -0.0000033333333333333333
+      },
+      "expected": "{\"n\":-0.0000033333333333333333}"
+    },
+    {
+      "name": "number-23",
+      "input": {
+        "n": 1424953923781206.2
+      },
+      "expected": "{\"n\":1424953923781206.2}"
+    },
+    {
+      "name": "nested-sort",
+      "input": {
+        "b": {
+          "d": 1,
+          "c": 2
+        },
+        "a": 1
+      },
+      "expected": "{\"a\":1,\"b\":{\"c\":2,\"d\":1}}"
+    },
+    {
+      "name": "array-object-sort-keeps-order",
+      "input": [
+        {
+          "b": 1,
+          "a": 2
+        },
+        1
+      ],
+      "expected": "[{\"a\":2,\"b\":1},1]"
+    },
+    {
+      "name": "unicode-key-beyond-bmp",
+      "input": {
+        "😀": 1,
+        "a": 2
+      },
+      "expected": "{\"a\":2,\"😀\":1}"
+    },
+    {
+      "name": "string-escapes",
+      "input": {
+        "s": "a\"b\\c\u0001é😀 "
+      },
+      "expected": "{\"s\":\"a\\\"b\\\\c\\u0001é😀 \"}"
+    },
+    {
+      "name": "empty-string",
+      "input": {
+        "s": ""
+      },
+      "expected": "{\"s\":\"\"}"
+    }
+  ]
+}

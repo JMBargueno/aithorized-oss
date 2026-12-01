@@ -1,0 +1,59 @@
+{
+  "$schema": "aithorized/test-vector/v1",
+  "name": "payload-hash",
+  "description": "payloadHash = \"sha256:\" + base64url(SHA-256(UTF8(JCS(payload)))) (docs/03 section 1.5).",
+  "vectors": [
+    {
+      "name": "stripe-refund",
+      "payload": {
+        "chargeId": "ch_3PqX",
+        "amount": 45000,
+        "currency": "eur",
+        "reason": "requested_by_customer"
+      },
+      "payloadHash": "sha256:BzS0g7iK06RLkAGC-SQ4WRAYhDbpbMFGraDI_3zmLf0"
+    },
+    {
+      "name": "empty-object",
+      "payload": {},
+      "payloadHash": "sha256:RBNvo1WzZ4oRRq0W9-hknpT7T8If536DEMBg9hyq_4o"
+    },
+    {
+      "name": "sql-delete",
+      "payload": {
+        "query": "DELETE FROM orders WHERE created_at < '2023-01-01'",
+        "env": "prod"
+      },
+      "payloadHash": "sha256:_6pvlClX6EvNKbs27ztfs3RguH4b9HMdxH3mG45kZJM"
+    },
+    {
+      "name": "unicode-nested",
+      "payload": {
+        "café": {
+          "pi": 3.14159,
+          "ok": true
+        },
+        "list": [
+          1,
+          "dos",
+          null,
+          {
+            "tres": 3
+          }
+        ]
+      },
+      "payloadHash": "sha256:LIg_hSTFP7RVtR_uBFpB5mp2Lz8gxFwaHm1KQM_Gp58"
+    },
+    {
+      "name": "key-order-invariance",
+      "payload": {
+        "currency": "eur",
+        "chargeId": "ch_3PqX",
+        "reason": "requested_by_customer",
+        "amount": 45000
+      },
+      "payloadHash": "sha256:BzS0g7iK06RLkAGC-SQ4WRAYhDbpbMFGraDI_3zmLf0"
+    }
+  ],
+  "note": "key-order-invariance must hash identically to stripe-refund"
+}

@@ -1,0 +1,12 @@
+name: aithorized
+version: 0.1.0
+description: Every tool call waits for a signed human approval on a phone, when your aithorized policy says so. Fails closed.
+author: aithorized
+license: MIT
+homepage: https://docs.aithorized.dev/integrations/hermes
+provides_hooks: [pre_tool_call]
+requires_env:
+  - AITHORIZED_AGENT_KEY
+  - AITHORIZED_AGENT_ID
+  - AITHORIZED_TENANT_ID
+  - AITHORIZED_POLICY_KEY

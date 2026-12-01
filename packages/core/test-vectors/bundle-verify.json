@@ -1,0 +1,173 @@
+{
+  "$schema": "aithorized/test-vector/v1",
+  "name": "bundle-verify",
+  "description": "Ed25519 policy bundle verification (checklist C-06). Signature over JCS(bundle without \"signature\").",
+  "key": {
+    "note": "TEST-ONLY fixture key. Never use in production or with real keys.",
+    "keyId": "aithorized-policy-2026",
+    "privateJwk": {
+      "kty": "OKP",
+      "crv": "Ed25519",
+      "x": "PKuKyLAdhe711wpmrNFLQ3JqJ3aCZ-WwgJhjOStHeEc",
+      "d": "t-jaWfW9DGW3tFgAKKUEBqp3Bw6sHKgpB2abXnoqUoY"
+    },
+    "publicJwk": {
+      "kty": "OKP",
+      "crv": "Ed25519",
+      "x": "PKuKyLAdhe711wpmrNFLQ3JqJ3aCZ-WwgJhjOStHeEc"
+    }
+  },
+  "nowMs": 1795780800000,
+  "vectors": [
+    {
+      "name": "valid",
+      "bundle": {
+        "version": 14,
+        "keyId": "aithorized-policy-2026",
+        "defaults": {
+          "unmatched": "OBSERVE",
+          "ttlSeconds": 300
+        },
+        "rules": [
+          {
+            "id": "stripe-refund-large",
+            "match": {
+              "tool": "stripe.refund",
+              "args": {
+                "amount": {
+                  "gt": 10000
+                }
+              }
+            },
+            "effect": "REQUIRE_APPROVAL",
+            "riskLevel": "HIGH"
+          }
+        ],
+        "autoRules": [],
+        "signature": "akO1o8shtnj0ZW6pSlDQXRp4zTqundN6FcLbFs1ly4iHTCfg5opHho2282bdyAAjGKZcGOaLN4NA_8JXmEi6Bg"
+      },
+      "lastRefreshMs": 1795780800000,
+      "expected": "ok"
+    },
+    {
+      "name": "stale-25h",
+      "bundle": {
+        "version": 14,
+        "keyId": "aithorized-policy-2026",
+        "defaults": {
+          "unmatched": "OBSERVE",
+          "ttlSeconds": 300
+        },
+        "rules": [
+          {
+            "id": "stripe-refund-large",
+            "match": {
+              "tool": "stripe.refund",
+              "args": {
+                "amount": {
+                  "gt": 10000
+                }
+              }
+            },
+            "effect": "REQUIRE_APPROVAL",
+            "riskLevel": "HIGH"
+          }
+        ],
+        "autoRules": [],
+        "signature": "akO1o8shtnj0ZW6pSlDQXRp4zTqundN6FcLbFs1ly4iHTCfg5opHho2282bdyAAjGKZcGOaLN4NA_8JXmEi6Bg"
+      },
+      "lastRefreshMs": 1795690800000,
+      "expected": "stale"
+    },
+    {
+      "name": "fresh-boundary-23h",
+      "bundle": {
+        "version": 14,
+        "keyId": "aithorized-policy-2026",
+        "defaults": {
+          "unmatched": "OBSERVE",
+          "ttlSeconds": 300
+        },
+        "rules": [
+          {
+            "id": "stripe-refund-large",
+            "match": {
+              "tool": "stripe.refund",
+              "args": {
+                "amount": {
+                  "gt": 10000
+                }
+              }
+            },
+            "effect": "REQUIRE_APPROVAL",
+            "riskLevel": "HIGH"
+          }
+        ],
+        "autoRules": [],
+        "signature": "akO1o8shtnj0ZW6pSlDQXRp4zTqundN6FcLbFs1ly4iHTCfg5opHho2282bdyAAjGKZcGOaLN4NA_8JXmEi6Bg"
+      },
+      "lastRefreshMs": 1795698000000,
+      "expected": "ok"
+    },
+    {
+      "name": "tampered-rule",
+      "bundle": {
+        "version": 14,
+        "keyId": "aithorized-policy-2026",
+        "defaults": {
+          "unmatched": "OBSERVE",
+          "ttlSeconds": 300
+        },
+        "rules": [
+          {
+            "id": "stripe-refund-large",
+            "match": {
+              "tool": "stripe.refund",
+              "args": {
+                "amount": {
+                  "gt": 10000
+                }
+              }
+            },
+            "effect": "REQUIRE_APPROVAL",
+            "riskLevel": "LOW"
+          }
+        ],
+        "autoRules": [],
+        "signature": "akO1o8shtnj0ZW6pSlDQXRp4zTqundN6FcLbFs1ly4iHTCfg5opHho2282bdyAAjGKZcGOaLN4NA_8JXmEi6Bg"
+      },
+      "lastRefreshMs": 1795780800000,
+      "expected": "invalid"
+    },
+    {
+      "name": "wrong-key-id",
+      "bundle": {
+        "version": 14,
+        "keyId": "other-policy-key",
+        "defaults": {
+          "unmatched": "OBSERVE",
+          "ttlSeconds": 300
+        },
+        "rules": [
+          {
+            "id": "stripe-refund-large",
+            "match": {
+              "tool": "stripe.refund",
+              "args": {
+                "amount": {
+                  "gt": 10000
+                }
+              }
+            },
+            "effect": "REQUIRE_APPROVAL",
+            "riskLevel": "HIGH"
+          }
+        ],
+        "autoRules": [],
+        "signature": "akO1o8shtnj0ZW6pSlDQXRp4zTqundN6FcLbFs1ly4iHTCfg5opHho2282bdyAAjGKZcGOaLN4NA_8JXmEi6Bg"
+      },
+      "lastRefreshMs": 1795780800000,
+      "expected": "invalid"
+    }
+  ]
+}
