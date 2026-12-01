@@ -26,6 +26,8 @@ export interface AithorizedTransport {
   reportExecution(requestId: string, report: ExecutionReport): Promise<void>;
   /** GET /v1/policies/bundle. Returns null on 404. */
   policyBundle(): Promise<PolicyBundle | null>;
+  /** GET /v1/policies/events (SSE). Yields policy invalidation hints until closed or aborted. */
+  policyEvents?(signal?: AbortSignal): AsyncGenerator<AgentEvent, void, unknown>;
   /** POST /v1/observations (Shadow Mode, batch). */
   observations(batch: ObservationsBatch): Promise<void>;
 }
@@ -36,6 +38,8 @@ export interface HttpTransportConfig {
   sdkVersion: string;
   traceparent?: string;
   fetchImpl?: typeof globalThis.fetch;
+  /** Invoked when a backend response advertises `X-Aithorized-Policy-Version`. */
+  onPolicyVersion?: (version: number) => void;
 }
 
 function baseHeaders(config: HttpTransportConfig, extra: Record<string, string> = {}): Record<string, string> {
@@ -74,6 +78,15 @@ export class HttpTransport implements AithorizedTransport {
     return this.config.baseUrl.replace(/\/$/, '') + path;
   }
 
+  private notifyPolicyVersion(res: Response): void {
+    const raw = res.headers?.get?.('x-aithorized-policy-version');
+    if (!raw) return;
+    const version = Number(raw);
+    if (Number.isSafeInteger(version) && version > 0) {
+      this.config.onPolicyVersion?.(version);
+    }
+  }
+
   async createRequest(body: CreateRequestBody, idempotencyKey: string): Promise<CreateResult> {
     const res = await this.fetchImpl(this.url('/requests'), {
       method: 'POST',
@@ -84,6 +97,7 @@ export class HttpTransport implements AithorizedTransport {
       }),
       body: JSON.stringify(body)
     });
+    this.notifyPolicyVersion(res);
     if (res.status === 201) return (await res.json()) as CreateResult;
     throw toHttpError(res.status, await readErrorBody(res));
   }
@@ -113,11 +127,29 @@ export class HttpTransport implements AithorizedTransport {
     if (!res.ok) throw toHttpError(res.status, await readErrorBody(res));
   }
 
+  private cachedBundle: { etag: string; bundle: PolicyBundle } | null = null;
+
   async policyBundle(): Promise<PolicyBundle | null> {
-    const res = await this.fetchImpl(this.url('/policies/bundle'), { headers: baseHeaders(this.config) });
-    if (res.status === 404) return null;
+    const extra: Record<string, string> = {};
+    if (this.cachedBundle) extra['If-None-Match'] = this.cachedBundle.etag;
+    const res = await this.fetchImpl(this.url('/policies/bundle'), { headers: baseHeaders(this.config, extra) });
+    if (res.status === 304 && this.cachedBundle) return this.cachedBundle.bundle;
+    if (res.status === 404) {
+      this.cachedBundle = null;
+      return null;
+    }
     if (!res.ok) throw toHttpError(res.status, await readErrorBody(res));
-    return (await res.json()) as PolicyBundle;
+    const bundle = (await res.json()) as PolicyBundle;
+    const etag = res.headers?.get?.('etag');
+    if (etag) this.cachedBundle = { etag, bundle };
+    return bundle;
+  }
+
+  async *policyEvents(signal?: AbortSignal): AsyncGenerator<AgentEvent, void, unknown> {
+    const headers = baseHeaders(this.config, { Accept: 'text/event-stream' });
+    const res = await this.fetchImpl(this.url('/policies/events'), { headers, ...(signal ? { signal } : {}) });
+    if (!res.ok || !res.body) throw toHttpError(res.status, await readErrorBody(res));
+    yield* parseSse(res.body);
   }
 
   async observations(batch: ObservationsBatch): Promise<void> {
@@ -126,6 +158,7 @@ export class HttpTransport implements AithorizedTransport {
       headers: baseHeaders(this.config, { 'Content-Type': 'application/json; charset=utf-8' }),
       body: JSON.stringify(batch)
     });
+    this.notifyPolicyVersion(res);
     if (!res.ok) throw toHttpError(res.status, await readErrorBody(res));
   }
 }

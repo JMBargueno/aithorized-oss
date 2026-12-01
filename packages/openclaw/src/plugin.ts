@@ -103,8 +103,8 @@ export function registerAithorized(
     if (configError) throw configError;
     guard =
       deps.guard ??
-      new Aithorized(
-        aithorizedConfigFromEnv({
+      new Aithorized({
+        ...aithorizedConfigFromEnv({
           ...(config.agentKey ? { agentKey: config.agentKey } : {}),
           ...(config.agentId ? { agentId: config.agentId } : {}),
           ...(config.tenantId ? { tenantId: config.tenantId } : {}),
@@ -112,8 +112,9 @@ export function registerAithorized(
           ...(config.baseUrl ? { baseUrl: config.baseUrl } : {}),
           ...(config.environment ? { environment: config.environment } : {}),
           ...(config.sessionId ? { sessionId: config.sessionId } : {})
-        })
-      );
+        }),
+        livePolicyUpdates: true
+      });
   } catch (err) {
     const reason = `[aithorized] The plugin is not configured (${(err as Error).message}). The action was not executed.`;
     (api.logger?.warn ?? log)(reason);

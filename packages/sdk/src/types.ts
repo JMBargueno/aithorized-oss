@@ -74,6 +74,14 @@ export interface AithorizedConfig {
   environment?: string;
   /** W3C trace context header value. */
   traceparent?: string;
+  /**
+   * Subscribe to the server's tenant-scoped SSE policy invalidation stream (`GET /v1/policies/events`)
+   * so policy updates, pauses, and auto-rules take effect immediately without waiting for `policyRefreshMs`.
+   * Enable in long-running processes (e.g. MCP proxy, daemons); leave false in one-shot CLI hooks.
+   */
+  livePolicyUpdates?: boolean;
+  /** How often (ms) the signed policy bundle is refreshed when no invalidation push arrived. Defaults to 60_000. */
+  policyRefreshMs?: number;
 }
 
 /** The request body POSTed to /v1/requests (docs/03 section 2.1). */

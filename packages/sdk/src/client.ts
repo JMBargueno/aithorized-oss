@@ -192,6 +192,7 @@ export class Aithorized {
    * re-served same-version bundle cannot reset the budget (fail-closed).
    */
   private readonly autoRuleUses = new Map<string, number>();
+  private readonly policyWatchAbort: AbortController | null = null;
 
   constructor(private readonly config: AithorizedConfig) {
     this.now = config.now ?? (() => Date.now());
@@ -204,19 +205,71 @@ export class Aithorized {
         agentKey: config.agentKey,
         sdkVersion: SDK_VERSION,
         ...(config.traceparent ? { traceparent: config.traceparent } : {}),
-        ...(config.fetchImpl ? { fetchImpl: config.fetchImpl } : {})
+        ...(config.fetchImpl ? { fetchImpl: config.fetchImpl } : {}),
+        onPolicyVersion: (version) => this.policySource.invalidate(version)
       });
     this.policySource = new PolicySource(
       this.transport,
       config.pinnedPolicyKey ?? null,
       config.localPolicy ?? null,
-      this.now
+      this.now,
+      config.policyRefreshMs
     );
     this.observations = new ObservationQueue(this.transport, config.agentId, 5000, this.now);
     // The local kill-switch of spec 005 no longer pauses anything (docs/05 T-30): say so to whoever set it.
     const notice = ignoredLocalPauseNotice();
     if (notice) process.stderr.write(`${notice}
 `);
+    if (config.livePolicyUpdates && this.transport.policyEvents) {
+      this.policyWatchAbort = new AbortController();
+      void this.watchPolicyEvents(this.policyWatchAbort.signal);
+    }
+  }
+
+  /** Force an immediate re-fetch and verification of the signed policy bundle. */
+  async refreshPolicy(): Promise<void> {
+    this.policySource.invalidate();
+    await this.policySource.getEffective(true);
+  }
+
+  /** Release background resources (e.g. the live policy SSE subscription). */
+  close(): void {
+    this.policyWatchAbort?.abort();
+  }
+
+  /** Background SSE listener for policy invalidations (only active when `livePolicyUpdates` is enabled). */
+  private async watchPolicyEvents(signal: AbortSignal): Promise<void> {
+    const policyEvents = this.transport.policyEvents;
+    if (!policyEvents) return;
+    let backoffMs = 1_000;
+    const maxBackoffMs = 30_000;
+
+    while (!signal.aborted) {
+      try {
+        for await (const ev of policyEvents.call(this.transport, signal)) {
+          if (signal.aborted) return;
+          backoffMs = 1_000;
+          if (ev.event === 'policy.updated') {
+            const version =
+              ev.data && typeof ev.data === 'object' && typeof (ev.data as { version?: unknown }).version === 'number'
+                ? (ev.data as { version: number }).version
+                : undefined;
+            this.policySource.invalidate(version);
+            void this.policySource.getEffective(true).catch(() => {});
+          }
+        }
+      } catch (err) {
+        if (signal.aborted) return;
+        if (err instanceof AithorizedHttpError && (err.status === 401 || err.status === 403)) {
+          this.policySource.invalidate();
+          return;
+        }
+      }
+      if (signal.aborted) return;
+      const jitter = Math.floor(Math.random() * 500);
+      await sleepAbortable(backoffMs + jitter, signal);
+      backoffMs = Math.min(backoffMs * 2, maxBackoffMs);
+    }
   }
 
   /**
@@ -495,4 +548,19 @@ export class Aithorized {
     if (err instanceof AithorizedHttpError) return err;
     return new AithorizedHttpError(0, 'UNAVAILABLE', `create request failed: ${err instanceof Error ? err.message : String(err)}`);
   }
+}
+
+function sleepAbortable(ms: number, signal: AbortSignal): Promise<void> {
+  if (signal.aborted) return Promise.resolve();
+  return new Promise((resolve) => {
+    const onAbort = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
 }

@@ -40,7 +40,7 @@ export async function runBroker(argv: string[]): Promise<void> {
     const v = field(k);
     if (v) env[k] = v;
   }
-  const guard = new Aithorized(aithorizedConfigFromEnv(env));
+  const guard = new Aithorized({ ...aithorizedConfigFromEnv(env), livePolicyUpdates: true });
   const config = parseBrokerConfig(readFileSync(args.config, 'utf8'));
   const baseEnv: NodeJS.ProcessEnv = { PATH: process.env.PATH ?? '/usr/local/bin:/usr/bin:/bin', HOME: process.env.HOME ?? '/' };
   await startBroker({ config, guard, socketDir: args.socketDir, baseEnv, log });

@@ -42,7 +42,7 @@ export function runCli(argv: string[], env: NodeJS.ProcessEnv = process.env): vo
   ] as const) {
     if (value) aithorizedEnv[key] = value;
   }
-  const aithorized = new Aithorized(aithorizedConfigFromEnv(aithorizedEnv));
+  const aithorized = new Aithorized({ ...aithorizedConfigFromEnv(aithorizedEnv), livePolicyUpdates: true });
 
   // The channel and the proxy reference each other; a holder breaks the
   // declaration cycle so both can be `const`.
@@ -84,6 +84,7 @@ export function runCli(argv: string[], env: NodeJS.ProcessEnv = process.env): vo
     for (const message of decoder.feed(chunk)) void proxy.onAgentMessage(message as JsonRpcMessage);
   });
   process.stdin.on('end', () => {
+    aithorized.close();
     upstream.close();
     process.exit(0);
   });
