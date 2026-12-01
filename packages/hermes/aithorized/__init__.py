@@ -51,13 +51,20 @@ def _secret(name: str) -> Optional[str]:
 
 
 def resolve_command(command: str) -> list:
-    """Split the configured command and resolve its program on PATH (on Windows npm installs a .cmd shim)."""
+    """Split the configured command and resolve its program on PATH (or common user npm-global/local bin dirs)."""
     windows = os.name == "nt"
     # Non-POSIX splitting keeps Windows backslashes, but also the quotes around a token: drop those.
     parts = [p[1:-1] if windows and len(p) >= 2 and p[0] == p[-1] == '"' else p for p in shlex.split(command, posix=not windows)]
     if not parts:
         raise ValueError("empty hook command")
     found = shutil.which(parts[0])
+    if not found and not windows and os.path.sep not in parts[0]:
+        # Systemd user services (e.g. hermes-serve) often run with a minimal PATH that omits user npm-global bins.
+        for directory in ("~/.npm-global/bin", "~/.local/bin", "/usr/local/bin"):
+            candidate = os.path.join(os.path.expanduser(directory), parts[0])
+            if os.path.isfile(candidate) and os.access(candidate, os.X_OK):
+                found = candidate
+                break
     if found:
         parts[0] = found
     return parts

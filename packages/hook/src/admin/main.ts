@@ -1,10 +1,12 @@
 import { execFileSync } from 'node:child_process';
-import { accessSync, constants, existsSync, readFileSync } from 'node:fs';
+import { accessSync, constants, existsSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { delimiter, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { agentConfigFromEnvFile } from './envfile.js';
 import { runDoctor } from './doctor.js';
+import { runHermesDoctor } from './doctor-hermes.js';
+import { installHermes } from './install-hermes.js';
 import { installSystem, PROFILES, uninstallSystem, type Profile } from './install.js';
 import { principalFor, realFs } from './perms.js';
 
@@ -12,8 +14,10 @@ declare const __AITHORIZED_VERSION__: string;
 
 const USAGE = `aithorized install --system --user <name> (--env-file <path> | --config-path <absolute path>) [--timeout 600] [--profile balanced|strict]
                      [--managed-hooks-only] [--node <absolute path>] [--dry-run]
-aithorized doctor [--online] [--json]
-aithorized uninstall --system`;
+aithorized install --hermes [--env-file <path>] [--systemd] [--hermes-dir <path>] [--timeout 600] [--dry-run]
+aithorized doctor [--hermes] [--online] [--json]
+aithorized uninstall --system
+aithorized --version`;
 
 function flags(args: string[]): Map<string, string | true> {
   const out = new Map<string, string | true>();
@@ -21,7 +25,7 @@ function flags(args: string[]): Map<string, string | true> {
     const arg = args[i]!;
     if (!arg.startsWith('--')) throw new Error(`unexpected argument: ${arg}\n${USAGE}`);
     const [name, inline] = arg.includes('=') ? [arg.slice(0, arg.indexOf('=')), arg.slice(arg.indexOf('=') + 1)] : [arg, undefined];
-    const takesValue = ['--user', '--env-file', '--config-path', '--timeout', '--profile', '--node'].includes(name!);
+    const takesValue = ['--user', '--env-file', '--config-path', '--timeout', '--profile', '--node', '--hermes-dir'].includes(name!);
     out.set(name!, takesValue ? (inline ?? args[++i] ?? '') : true);
   }
   return out;
@@ -32,12 +36,36 @@ const str = (v: string | true | undefined) => (typeof v === 'string' && v.length
 /** Entry point of `aithorized` (bin/aithorized.js). Exit code 1 on any failure. */
 export async function main(argv: string[]): Promise<number> {
   const [command, ...rest] = argv;
+  const log = (line: string) => process.stdout.write(`${line}\n`);
+  if (command === '--version' || command === '-v') {
+    log(__AITHORIZED_VERSION__);
+    return 0;
+  }
   const f = flags(rest);
   const packageDir = join(dirname(fileURLToPath(import.meta.url)), '..');
-  const log = (line: string) => process.stdout.write(`${line}\n`);
 
   if (command === 'install') {
-    if (!f.has('--system')) throw new Error(`only a system install is supported here\n${USAGE}`);
+    if (f.has('--hermes')) {
+      const homeDir = homedir();
+      const hermesDir = str(f.get('--hermes-dir'));
+      const envFile = str(f.get('--env-file'));
+      const timeoutSeconds = Number(str(f.get('--timeout')) ?? '600');
+      if (!Number.isInteger(timeoutSeconds) || timeoutSeconds < 30 || timeoutSeconds > 3600) throw new Error('--timeout must be 30 to 3600 seconds');
+      installHermes(
+        {
+          packageDir,
+          homeDir,
+          ...(hermesDir ? { hermesDir } : {}),
+          ...(envFile ? { envFile } : {}),
+          systemd: f.has('--systemd'),
+          timeoutSeconds,
+          dryRun: f.has('--dry-run')
+        },
+        log
+      );
+      return 0;
+    }
+    if (!f.has('--system')) throw new Error(`pass --system or --hermes\n${USAGE}`);
     const userName = str(f.get('--user')) ?? process.env.SUDO_USER;
     if (!userName) throw new Error('--user <name>: the user the agent runs as (defaults to $SUDO_USER)');
     const envFile = str(f.get('--env-file'));
@@ -76,6 +104,43 @@ export async function main(argv: string[]): Promise<number> {
   }
 
   if (command === 'doctor') {
+    if (f.has('--hermes')) {
+      const home = homedir();
+      const hermesDir = str(f.get('--hermes-dir'));
+      const checks = await runHermesDoctor(
+        {
+          platform: process.platform,
+          home,
+          ...(hermesDir ? { hermesDir } : {}),
+          readFile: (p) => {
+            try {
+              return readFileSync(p, 'utf8');
+            } catch {
+              return undefined;
+            }
+          },
+          exists: (p) => existsSync(p),
+          fileMode: (p) => {
+            try {
+              return statSync(p).mode;
+            } catch {
+              return undefined;
+            }
+          },
+          findHookBinary: () => {
+            const bin = process.platform === 'win32' ? 'aithorized-hook.cmd' : 'aithorized-hook';
+            const pathDirs = (process.env.PATH ?? '').split(delimiter).filter(Boolean);
+            const fallbackDirs = process.platform === 'win32' ? [] : [join(home, '.npm-global', 'bin'), join(home, '.local', 'bin'), '/usr/local/bin'];
+            return [...pathDirs, ...fallbackDirs].map((d) => join(d, bin)).find((p) => existsSync(p));
+          },
+          fetchOk: async (url) => (await fetch(url, { signal: AbortSignal.timeout(5000) })).ok
+        },
+        { online: f.has('--online') }
+      );
+      if (f.has('--json')) log(JSON.stringify(checks, null, 2));
+      else for (const c of checks) log(`${c.status.padEnd(4)}  ${c.message}`);
+      return checks.some((c) => c.status === 'FAIL') ? 1 : 0;
+    }
     const checks = await runDoctor(
       {
         platform: process.platform,

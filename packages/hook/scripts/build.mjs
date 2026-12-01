@@ -3,7 +3,8 @@
 // file access could edit to change what the hook decides (docs/05-threat-model.md, T-26).
 // dist/admin.mjs is the `aithorized` admin command (install --system, doctor, uninstall).
 import { build } from 'esbuild';
-import { readFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -23,3 +24,13 @@ const common = {
 
 await build({ ...common, entryPoints: ['src/cli.ts'], outfile: 'dist/hook.mjs' });
 await build({ ...common, entryPoints: ['src/admin/main.ts'], outfile: 'dist/admin.mjs' });
+
+// Bundle the Hermes Agent Python plugin so `aithorized install --hermes` works from the npm package alone.
+const hermesSrc = join(root, '..', 'hermes', 'aithorized');
+const hermesDest = join(root, 'dist', 'hermes', 'aithorized');
+if (existsSync(hermesSrc)) {
+  mkdirSync(hermesDest, { recursive: true });
+  for (const file of ['__init__.py', 'plugin.yaml']) {
+    cpSync(join(hermesSrc, file), join(hermesDest, file));
+  }
+}

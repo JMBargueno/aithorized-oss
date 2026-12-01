@@ -312,3 +312,64 @@ describe('doctor with Claude Code present', () => {
     expect(recent.filter((c) => c.status === 'FAIL')).toEqual([]);
   });
 });
+
+describe('install --hermes and doctor --hermes', () => {
+  it('ensures hook_callback_timeout in config.yaml without duplicating keys', async () => {
+    const { ensureHermesTimeout, hasHermesTimeout } = await import('../src/admin/install-hermes.js');
+    expect(hasHermesTimeout('plugins:\n  hook_callback_timeout: 600\n')).toBe(true);
+    expect(hasHermesTimeout('plugins:\n  hook_callback_timeout: 30\n')).toBe(false);
+    expect(ensureHermesTimeout('')).toEqual({ updated: 'plugins:\n  hook_callback_timeout: 600\n', changed: true });
+    expect(ensureHermesTimeout('plugins:\n  other: 1\n')).toEqual({
+      updated: 'plugins:\n  hook_callback_timeout: 600\n  other: 1\n',
+      changed: true
+    });
+    expect(ensureHermesTimeout('plugins:\n  hook_callback_timeout: 30\n')).toEqual({
+      updated: 'plugins:\n  hook_callback_timeout: 600\n',
+      changed: true
+    });
+    expect(ensureHermesTimeout('plugins:\n  hook_callback_timeout: 600\n').changed).toBe(false);
+  });
+
+  it('installs plugin, updates config.yaml, validates env-file, writes systemd drop-ins, and passes doctor --hermes', async () => {
+    const { installHermes } = await import('../src/admin/install-hermes.js');
+    const { runHermesDoctor } = await import('../src/admin/doctor-hermes.js');
+    const homeDir = mkdtempSync(join(tmpdir(), 'az-hermes-home-'));
+    try {
+      const srcEnv = join(homeDir, 'tmp-agent.env');
+      writeFileSync(srcEnv, ENV_FILE);
+      const hermesDir = join(homeDir, '.hermes');
+      mkdirSync(hermesDir, { recursive: true });
+      writeFileSync(join(hermesDir, 'config.yaml'), 'plugins:\n  hook_callback_timeout: 30\n');
+
+      const lines: string[] = [];
+      const res = installHermes(
+        { packageDir: PKG, homeDir, envFile: srcEnv, systemd: true },
+        (l) => lines.push(l)
+      );
+      expect(res.timeoutChanged).toBe(true);
+      expect(readFileSync(join(hermesDir, 'config.yaml'), 'utf8')).toContain('hook_callback_timeout: 600');
+      expect(existsSync(join(hermesDir, 'plugins', 'aithorized', '__init__.py'))).toBe(true);
+      expect(existsSync(join(hermesDir, 'plugins', 'aithorized', 'plugin.yaml'))).toBe(true);
+      expect(existsSync(join(homeDir, '.config', 'aithorized', 'agent.env'))).toBe(true);
+      expect(res.systemdDropIns).toHaveLength(2);
+      expect(readFileSync(res.systemdDropIns[0]!, 'utf8')).toContain('EnvironmentFile=%h/.config/aithorized/agent.env');
+
+      const checks = await runHermesDoctor(
+        {
+          platform: 'linux',
+          home: homeDir,
+          readFile: (p) => (existsSync(p) ? readFileSync(p, 'utf8') : undefined),
+          exists: (p) => existsSync(p),
+          fileMode: () => 0o600,
+          findHookBinary: () => '/usr/local/bin/aithorized-hook',
+          fetchOk: async () => true
+        },
+        { online: true }
+      );
+      expect(checks.filter((c) => c.status === 'FAIL')).toEqual([]);
+      expect(checks.some((c) => c.status === 'PASS' && /API reachable/.test(c.message))).toBe(true);
+    } finally {
+      rmSync(homeDir, { recursive: true, force: true });
+    }
+  });
+});
