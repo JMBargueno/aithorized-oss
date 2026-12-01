@@ -284,9 +284,11 @@ export class Aithorized {
   ): Promise<GuardOutcome> {
     const effective = await this.policySource.getEffective(options.forcePolicyRefresh);
     const nowMs = this.now();
-    // A human-signed pause from the verified bundle (never from a degraded policy) lets the call through ungated.
+    // A human-signed pause from the verified bundle (never from a degraded policy).
     const pause = activePause(effective, this.config.agentId, nowMs);
-    if (pause) return { decision: 'PAUSED', finalArgs: args, degraded: false, pausedUntil: pause.until };
+    if (pause && (!pause.mode || pause.mode === 'PASSTHROUGH')) {
+      return { decision: 'PAUSED', finalArgs: args, degraded: false, pausedUntil: pause.until };
+    }
     const effectiveForEval = this.effectiveWithLocalUses(effective);
     const environment = options.environment ?? this.config.environment;
     const evalInput: EvalInput = { tool: action, args: toRecord(args), agentId: this.config.agentId, nowMs };
@@ -309,6 +311,12 @@ export class Aithorized {
         if (result.reason === 'CIRCUIT_BREAKER') throw new AithorizedCircuitBrokenError(action);
         throw new AithorizedDeniedError(action, result.ruleId);
       case 'REQUIRE_APPROVAL':
+        if (pause?.mode === 'AUTO_DENY') {
+          throw new AithorizedDeniedError(action, 'auto-deny');
+        }
+        if (pause?.mode === 'AUTO_APPROVE' && (result.riskLevel !== 'CRITICAL' || pause.includeCritical === true)) {
+          return simpleOutcome(args, false, 'ALLOW');
+        }
         return this.approvalFlow<TArgs>(action, args, options, result, effective);
     }
   }

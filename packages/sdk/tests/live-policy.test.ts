@@ -22,7 +22,8 @@ const NOW = 1_795_773_600_000;
 function makeSignedBundle(
   version: number,
   rules: PolicyRule[],
-  keyPair = generateKeyPairSync('ed25519')
+  keyPair = generateKeyPairSync('ed25519'),
+  pause?: PolicyBundle['pause']
 ) {
   const pub = keyObjectToJwk(keyPair.publicKey, false) as { kty: 'OKP'; crv: 'Ed25519'; x: string };
   const keyId = 'policy-key-1';
@@ -31,7 +32,8 @@ function makeSignedBundle(
     keyId,
     defaults: { unmatched: 'ALLOW', ttlSeconds: 300 },
     rules,
-    autoRules: []
+    autoRules: [],
+    ...(pause ? { pause } : {})
   };
   const signature = signEd25519(keyPair.privateKey, jcs(unsigned));
   const bundle: PolicyBundle = { ...unsigned, signature };
@@ -184,5 +186,52 @@ describe('live policy updates & anti-downgrade', () => {
 
     await transport.observations({ agentId: 'agt_1', observations: [] });
     expect(seen).toEqual([9]);
+  });
+
+  it('enforces AUTO_APPROVE (respecting DENY and CRITICAL) and AUTO_DENY (allowing ALLOW)', async () => {
+    const kp = generateKeyPairSync('ed25519');
+    const rules: PolicyRule[] = [
+      { id: 'r-allow', match: { tool: 'safe.read' }, effect: 'ALLOW' },
+      { id: 'r-ask', match: { tool: 'db.write' }, effect: 'REQUIRE_APPROVAL', riskLevel: 'MEDIUM', approversRequired: 1, ttlSeconds: 300 },
+      { id: 'r-crit', match: { tool: 'db.drop' }, effect: 'REQUIRE_APPROVAL', riskLevel: 'CRITICAL', approversRequired: 1, ttlSeconds: 300 },
+      { id: 'r-deny', match: { tool: 'secret.read' }, effect: 'DENY' }
+    ];
+    const until = new Date(NOW + 60_000).toISOString();
+
+    const approveBundle = makeSignedBundle(1, rules, kp, { id: 'pau_1', until, mode: 'AUTO_APPROVE' });
+    let createCalls = 0;
+    const approveAz = new Aithorized({
+      agentKey: 'ak_test',
+      agentId: 'agt_1',
+      tenantId: 'ten_1',
+      pinnedPolicyKey: approveBundle.pinnedKey,
+      now: () => NOW,
+      transport: makeStubTransport({
+        policyBundle: async () => approveBundle.bundle,
+        createRequest: async () => {
+          createCalls++;
+          throw new Error('critical-reached-server');
+        }
+      })
+    });
+
+    expect((await approveAz.guard('db.write', {})).decision).toBe('ALLOW');
+    expect(createCalls).toBe(0);
+    await expect(approveAz.guard('secret.read', {})).rejects.toBeInstanceOf(AithorizedDeniedError);
+    await expect(approveAz.guard('db.drop', {})).rejects.toThrow();
+    expect(createCalls).toBe(1);
+
+    const denyBundle = makeSignedBundle(2, rules, kp, { id: 'pau_2', until, mode: 'AUTO_DENY' });
+    const denyAz = new Aithorized({
+      agentKey: 'ak_test',
+      agentId: 'agt_1',
+      tenantId: 'ten_1',
+      pinnedPolicyKey: denyBundle.pinnedKey,
+      now: () => NOW,
+      transport: makeStubTransport({ policyBundle: async () => denyBundle.bundle })
+    });
+
+    expect((await denyAz.guard('safe.read', {})).decision).toBe('ALLOW');
+    await expect(denyAz.guard('db.write', {})).rejects.toBeInstanceOf(AithorizedDeniedError);
   });
 });

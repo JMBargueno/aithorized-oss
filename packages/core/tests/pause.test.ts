@@ -56,5 +56,8 @@ describe('signed pause (T-30)', () => {
     expect(() => assertPauseLimits({ until: inHours(25) }, NOW)).toThrow(/24 hours/);
     expect(() => assertPauseLimits({ until: inHours(-1) }, NOW)).toThrow(/future/);
     expect(() => assertPauseLimits({ until: 'soon' }, NOW)).toThrow(/invalid/);
+    expect(() => assertPauseLimits({ until: inHours(1), mode: 'AUTO_APPROVE', includeCritical: false }, NOW)).not.toThrow();
+    expect(() => assertPauseLimits({ until: inHours(1), mode: 'AUTO_DENY' }, NOW)).not.toThrow();
+    expect(() => assertPauseLimits({ until: inHours(1), mode: 'BOGUS' as never }, NOW)).toThrow(/invalid mode/);
   });
 });

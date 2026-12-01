@@ -75,11 +75,15 @@ export interface AutoRule {
   uses?: number;
 }
 
+export type PauseMode = 'PASSTHROUGH' | 'AUTO_APPROVE' | 'AUTO_DENY';
+
 /**
- * A human-signed pause of the guardrail (replaces the local kill-switch file of spec 005). Set only by a
+ * A human-signed pause or temporary override of the guardrail (replaces the local kill-switch file of spec 005). Set only by a
  * STRONG-signed `pause.activate` from an OWNER or ADMIN phone, carried in the signed bundle, never in a policy
- * document (so no YAML, dashboard edit or local policy can add one). While active for an agent, the interception
- * layer does not gate its calls. It ends at `until` (at most 24 h after it was set) or when resumed.
+ * document (so no YAML, dashboard edit or local policy can add one). While active for an agent, `PASSTHROUGH`
+ * (the default) lets calls through ungated, `AUTO_APPROVE` approves `REQUIRE_APPROVAL` calls (respecting `DENY` and,
+ * unless `includeCritical` is true, `CRITICAL`), and `AUTO_DENY` blocks `REQUIRE_APPROVAL` calls without revoking keys.
+ * It ends at `until` (at most 24 h after it was set) or when resumed.
  */
 export interface Pause {
   id: string;
@@ -89,6 +93,10 @@ export interface Pause {
   agentIds?: string[];
   /** User who signed it. */
   by?: string;
+  /** Temporary override mode. Absent means `'PASSTHROUGH'`. */
+  mode?: PauseMode;
+  /** Only for `mode === 'AUTO_APPROVE'`: whether CRITICAL calls are also auto-approved (default false). */
+  includeCritical?: boolean;
 }
 
 /** Signed policy bundle as returned by GET /v1/policies/bundle. */

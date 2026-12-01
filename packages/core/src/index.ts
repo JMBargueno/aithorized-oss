@@ -55,7 +55,7 @@ export {
 } from './policy/evaluate.js';
 export { toolMatches, argMatches, ruleMatches, compilePolicyRegex } from './policy/match.js';
 export { mergePolicies, strictnessOf } from './policy/merge.js';
-export { activePause, assertPauseLimits, MAX_PAUSE_MS } from './policy/pause.js';
+export { activePause, assertPauseLimits, MAX_PAUSE_MS, PAUSE_MODES } from './policy/pause.js';
 export type { MergeOptions } from './policy/merge.js';
 export {
   STALE_AFTER_MS,
@@ -78,6 +78,7 @@ export type {
   PolicyDocument,
   AutoRule,
   Pause,
+  PauseMode,
   PolicyBundle,
   EffectivePolicy,
   EvalInput,
