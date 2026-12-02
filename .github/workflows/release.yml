@@ -8,7 +8,11 @@ name: release
 # breaks that until the setting is updated.
 on:
   push:
-    tags: ['v*']
+    tags: ['v*', '*-v*']
+
+concurrency:
+  group: npm-release
+  cancel-in-progress: false
 
 permissions:
   contents: read
