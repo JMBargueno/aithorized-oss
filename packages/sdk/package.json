@@ -1,6 +1,6 @@
 {
   "name": "@aithorized/sdk",
-  "version": "0.1.5",
+  "version": "0.2.0",
   "description": "TypeScript SDK for aithorized: withApproval/guard built on @aithorized/core (fail-closed approval lifecycle, decision-bundle verification, policy merge).",
   "type": "module",
   "license": "MIT",

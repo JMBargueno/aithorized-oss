@@ -1,6 +1,6 @@
 {
   "name": "@aithorized/hook",
-  "version": "0.1.5",
+  "version": "0.2.0",
   "description": "Claude Code PreToolUse hook for aithorized: gates a tool call with the fail-closed approval lifecycle, returning permissionDecision deny (with human feedback) or allow (with updatedInput for modified approvals).",
   "type": "module",
   "license": "MIT",
