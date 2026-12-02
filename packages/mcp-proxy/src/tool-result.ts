@@ -24,7 +24,14 @@ export interface McpTextContent {
 export interface McpToolResult {
   isError?: boolean;
   content: McpTextContent[];
-  _meta?: { aithorized: { status: string; requestId?: string } };
+  _meta?: {
+    aithorized: {
+      status: string;
+      requestId?: string;
+      humanFeedback?: string;
+      doNotRetryIdentical?: boolean;
+    };
+  };
 }
 
 type Status =
@@ -51,11 +58,21 @@ function statusOf(err: unknown): Status {
 /** A fail-closed tool result: `isError: true` with the SDK's fixed message. */
 export function rejectedToolResult(err: unknown): McpToolResult {
   const status = statusOf(err);
-  const message = err instanceof Error ? err.message : String(err);
+  const baseMessage = err instanceof Error ? err.message : String(err);
   const meta: McpToolResult['_meta'] = { aithorized: { status } };
   const requestId = (err as { requestId?: string }).requestId;
   if (requestId) meta.aithorized.requestId = requestId;
-  return { isError: true, content: [{ type: 'text', text: message }], _meta: meta };
+  if (err instanceof AithorizedRejectedError) {
+    meta.aithorized.doNotRetryIdentical = true;
+    if (err.feedback) {
+      meta.aithorized.humanFeedback = err.feedback;
+    }
+    const guidance = err.feedback
+      ? `${baseMessage}\n\n[aithorized] Human reviewer feedback: "${err.feedback}". Do not retry identical arguments; adjust your plan based on this feedback.`
+      : `${baseMessage}\n\n[aithorized] Do not retry identical arguments without human guidance.`;
+    return { isError: true, content: [{ type: 'text', text: guidance }], _meta: meta };
+  }
+  return { isError: true, content: [{ type: 'text', text: baseMessage }], _meta: meta };
 }
 
 /**

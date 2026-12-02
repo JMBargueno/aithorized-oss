@@ -1,6 +1,6 @@
 {
   "name": "@aithorized/cli",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "Admin CLI for aithorized (`aithorized install --system`, `aithorized doctor`, `aithorized uninstall --system`).",
   "type": "module",
   "license": "MIT",
@@ -22,6 +22,7 @@
     "lint": "eslint ."
   },
   "dependencies": {
+    "@aithorized/core": "workspace:*",
     "@aithorized/hook": "workspace:*",
     "@aithorized/sdk": "workspace:*"
   },

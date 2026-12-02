@@ -53,6 +53,17 @@ export {
   clampTtl,
   evaluatePolicy
 } from './policy/evaluate.js';
+export { explainEvaluation, simulatePolicy } from './policy/explain.js';
+export type {
+  RuleEvaluationTrace,
+  ExplainResult,
+  SimulationSample,
+  SimulationTransitionSample,
+  SimulationTransition,
+  SimulationSummary
+} from './policy/explain.js';
+export { POLICY_PACKS, getPolicyPack, applyPolicyPack } from './policy/packs.js';
+export type { PolicyPackId, PolicyPack } from './policy/packs.js';
 export { toolMatches, argMatches, ruleMatches, commandMatches, resolveArgPath, compilePolicyRegex } from './policy/match.js';
 export { analyzeCommand, splitShellSegments, tokenizeSegment } from './policy/command-analyzer.js';
 export type {
@@ -127,6 +138,10 @@ export type {
 } from './lifecycle/verify.js';
 export { redactForPreview, REDACTED_VALUE, DEFAULT_KEY_GLOBS } from './lifecycle/redact.js';
 export type { RedactionConfig, PreviewField, RedactionResult } from './lifecycle/redact.js';
+export { createUnifiedDiffPreview, runPreviewProviders } from './lifecycle/preview.js';
+export type { VerifiedPreview, PreviewProvider } from './lifecycle/preview.js';
+export { computeBatchHash, verifyBatchInclusion } from './lifecycle/batch.js';
+export type { BatchDecision } from './lifecycle/batch.js';
 
 export {
   CoreError,

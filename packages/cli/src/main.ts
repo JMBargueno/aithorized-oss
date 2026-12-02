@@ -10,6 +10,7 @@ import { runHermesDoctor } from './doctor-hermes.js';
 import { installHermes } from './install-hermes.js';
 import { installSystem, PROFILES, uninstallSystem, type Profile } from './install.js';
 import { principalFor, realFs } from './perms.js';
+import { runPacksApply, runPacksList, runPolicyTest } from './policy-cmd.js';
 import { defaultUpdateDeps, runUpdate } from './update.js';
 
 declare const __AITHORIZED_VERSION__: string;
@@ -50,7 +51,24 @@ function flags(args: string[]): Map<string, string | true> {
     const arg = args[i]!;
     if (!arg.startsWith('--')) throw new Error(`unexpected argument: ${arg}\n${USAGE}`);
     const [name, inline] = arg.includes('=') ? [arg.slice(0, arg.indexOf('=')), arg.slice(arg.indexOf('=') + 1)] : [arg, undefined];
-    const takesValue = ['--user', '--env-file', '--config-path', '--timeout', '--profile', '--node', '--hook-dir', '--hermes-dir'].includes(name!);
+    const takesValue = [
+      '--user',
+      '--env-file',
+      '--config-path',
+      '--timeout',
+      '--profile',
+      '--node',
+      '--hook-dir',
+      '--hermes-dir',
+      '--tool',
+      '--args',
+      '--command',
+      '--policy',
+      '--env',
+      '--agent',
+      '--pack',
+      '--mode'
+    ].includes(name!);
     out.set(name!, takesValue ? (inline ?? args[++i] ?? '') : true);
   }
   return out;
@@ -81,6 +99,59 @@ export async function main(argv: string[], log: (line: string) => void = (line) 
     log(HELP_TEXT);
     return 0;
   }
+
+  if (command === 'policy') {
+    const [subcommand, ...subRest] = rest;
+    if (subcommand !== 'test') {
+      throw new Error(`usage: aithorized policy test --tool <name> [--args <json> | --command <cmd>] [--policy <path>] [--env <env>] [--agent <id>] [--json]`);
+    }
+    const sf = flags(subRest);
+    const tool = str(sf.get('--tool'));
+    if (!tool) throw new Error('--tool <name> is required');
+    return runPolicyTest(
+      {
+        tool,
+        argsJson: str(sf.get('--args')),
+        command: str(sf.get('--command')),
+        policyPath: str(sf.get('--policy')),
+        environment: str(sf.get('--env')),
+        agentId: str(sf.get('--agent')),
+        json: sf.has('--json')
+      },
+      log
+    );
+  }
+
+  if (command === 'packs') {
+    const [subcommand, ...subRest] = rest;
+    const sf = flags(subRest);
+    if (subcommand === 'list') {
+      return runPacksList(sf.has('--json'), log);
+    }
+    if (subcommand === 'apply') {
+      const packId = str(sf.get('--pack'));
+      const policyPath = str(sf.get('--policy'));
+      if (!packId || !policyPath) {
+        throw new Error('usage: aithorized packs apply --pack <id> --policy <path> [--mode observe|enforce] [--dry-run] [--json]');
+      }
+      const mode = str(sf.get('--mode')) as 'observe' | 'enforce' | undefined;
+      if (mode && mode !== 'observe' && mode !== 'enforce') {
+        throw new Error('--mode must be observe or enforce');
+      }
+      return runPacksApply(
+        {
+          packId,
+          policyPath,
+          mode,
+          dryRun: sf.has('--dry-run'),
+          json: sf.has('--json')
+        },
+        log
+      );
+    }
+    throw new Error('usage: aithorized packs <list|apply>');
+  }
+
   const f = flags(rest);
   const packageDir = join(dirname(fileURLToPath(import.meta.url)), '..');
 

@@ -7,7 +7,7 @@ import type {
   PolicyRule,
   RiskLevel
 } from './types.js';
-import { isOpaqueCommandInput, ruleMatches } from './match.js';
+import { isOpaqueCommandInput, resolveArgPath, ruleMatches } from './match.js';
 import { PolicyError } from '../errors.js';
 
 /**
@@ -58,6 +58,14 @@ function ruleMatchesAutoRule(autoRule: AutoRule, input: EvalInput): boolean {
   if (autoRule.agentIds && autoRule.agentIds.length > 0) {
     if (!input.agentId || !autoRule.agentIds.includes(input.agentId)) return false;
   }
+  if (autoRule.budget) {
+    const resolved = resolveArgPath(input.args ?? {}, autoRule.budget.field);
+    if (!resolved.found || typeof resolved.value !== 'number' || !Number.isFinite(resolved.value) || resolved.value < 0) {
+      return false;
+    }
+    const nextTotal = (autoRule.budget.consumed ?? 0) + resolved.value;
+    if (nextTotal > autoRule.budget.maxTotal) return false;
+  }
   // Auto-rules can never cover CRITICAL risk (enforced at the call site).
   return true;
 }
@@ -97,7 +105,13 @@ export function evaluatePolicy(policy: EffectivePolicy, input: EvalInput, flags:
   // DENY always beats everything below it.
   const denyRule = firstMatchingRule(rules, (r) => r.effect === 'DENY' && ruleMatches(r.match, input));
   if (denyRule) {
-    return { effect: 'DENY', reason: 'DENY_RULE', ruleId: denyRule.id, degraded };
+    return {
+      effect: 'DENY',
+      reason: 'DENY_RULE',
+      ruleId: denyRule.id,
+      degraded,
+      ...(denyRule.addTaints ? { addedTaints: denyRule.addTaints } : {})
+    };
   }
 
   const approvalRule = firstMatchingRule(
@@ -135,18 +149,32 @@ export function evaluatePolicy(policy: EffectivePolicy, input: EvalInput, flags:
       riskLevel: risk,
       approversRequired: approvers,
       ttlSeconds: ttl,
-      degraded
+      degraded,
+      ...(approvalRule.addTaints ? { addedTaints: approvalRule.addTaints } : {}),
+      ...(approvalRule.routingGroup ? { routingGroup: approvalRule.routingGroup } : {})
     };
   }
 
   const observeRule = firstMatchingRule(rules, (r) => r.effect === 'OBSERVE' && ruleMatches(r.match, input));
   if (observeRule) {
-    return { effect: 'OBSERVE', reason: 'OBSERVE_RULE', ruleId: observeRule.id, degraded };
+    return {
+      effect: 'OBSERVE',
+      reason: 'OBSERVE_RULE',
+      ruleId: observeRule.id,
+      degraded,
+      ...(observeRule.addTaints ? { addedTaints: observeRule.addTaints } : {})
+    };
   }
 
   const allowRule = firstMatchingRule(rules, (r) => r.effect === 'ALLOW' && ruleMatches(r.match, input, { strictAllow: true }));
   if (allowRule) {
-    return { effect: 'ALLOW', reason: 'ALLOW_RULE', ruleId: allowRule.id, degraded };
+    return {
+      effect: 'ALLOW',
+      reason: 'ALLOW_RULE',
+      ruleId: allowRule.id,
+      degraded,
+      ...(allowRule.addTaints ? { addedTaints: allowRule.addTaints } : {})
+    };
   }
 
   const unmatched = policy.defaults.unmatched;

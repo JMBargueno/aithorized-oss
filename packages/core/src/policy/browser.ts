@@ -4,6 +4,17 @@
  */
 export { loadPolicyYaml, parsePolicyJson, validateRules } from './load.js';
 export { evaluatePolicy, clampTtl, MIN_TTL_SECONDS, MAX_TTL_SECONDS, RISK_ORDER } from './evaluate.js';
+export { explainEvaluation, simulatePolicy } from './explain.js';
+export type {
+  RuleEvaluationTrace,
+  ExplainResult,
+  SimulationSample,
+  SimulationTransitionSample,
+  SimulationTransition,
+  SimulationSummary
+} from './explain.js';
+export { POLICY_PACKS, getPolicyPack, applyPolicyPack } from './packs.js';
+export type { PolicyPackId, PolicyPack } from './packs.js';
 export { toolMatches, argMatches, ruleMatches, commandMatches, resolveArgPath, compilePolicyRegex } from './match.js';
 export { analyzeCommand, splitShellSegments, tokenizeSegment } from './command-analyzer.js';
 export { activePause, MAX_PAUSE_MS, PAUSE_MODES } from './pause.js';

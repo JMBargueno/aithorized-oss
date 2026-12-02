@@ -300,6 +300,11 @@ export function ruleMatches(match: RuleMatch, input: EvalInput, options: MatchOp
     if (!commandMatches(match.command, args, options)) return false;
   }
 
+  if (match.sessionTaints && match.sessionTaints.length > 0) {
+    const active = input.activeTaints ?? [];
+    if (!match.sessionTaints.some((t) => active.includes(t))) return false;
+  }
+
   return true;
 }
 

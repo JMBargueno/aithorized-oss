@@ -23,6 +23,9 @@ importers:
 
   packages/cli:
     dependencies:
+      '@aithorized/core':
+        specifier: workspace:*
+        version: link:../core
       '@aithorized/hook':
         specifier: workspace:*
         version: link:../hook

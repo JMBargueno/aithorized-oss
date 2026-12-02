@@ -6,6 +6,7 @@ import {
   jcs,
   payloadHash,
   redactForPreview,
+  runPreviewProviders,
   shouldRetryCreate,
   toolMatches,
   verifyDecisionBundle,
@@ -14,6 +15,7 @@ import {
   type EvalInput,
   type EvalResult,
   type LocalDeadline,
+  type PreviewProvider,
   type RedactionConfig,
   type RiskLevel
 } from '@aithorized/core';
@@ -52,6 +54,8 @@ const DEFAULT_BASE_URL = 'https://api.aithorized.dev/v1';
 export interface GuardCallOptions {
   /** Adapter dry-run preview (trusted, docs/02 section 3.5 step 3). */
   dryRun?: (args: unknown) => DryRunPreview | Promise<DryRunPreview>;
+  /** Pluggable client-side PreviewProviders used when `dryRun` is omitted. */
+  previewProviders?: PreviewProvider[];
   /** LLM-authored reason, rendered as untrusted data (never affects policy). */
   reason?: string;
   environment?: string;
@@ -193,6 +197,7 @@ export class Aithorized {
    * re-served same-version bundle cannot reset the budget (fail-closed).
    */
   private readonly autoRuleUses = new Map<string, number>();
+  private readonly sessionTaints = new Map<string, Map<string, number>>();
   private readonly policyWatchAbort: AbortController | null = null;
 
   constructor(private readonly config: AithorizedConfig) {
@@ -293,9 +298,20 @@ export class Aithorized {
     }
     const effectiveForEval = this.effectiveWithLocalUses(effective);
     const environment = options.environment ?? this.config.environment;
-    const evalInput: EvalInput = { tool: action, args: toRecord(args), agentId: this.config.agentId, nowMs };
+    const sessionId = options.sessionId ?? this.config.sessionId;
+    const activeTaints = sessionId ? this.activeSessionTaints(sessionId, nowMs) : [];
+    const evalInput: EvalInput = {
+      tool: action,
+      args: toRecord(args),
+      agentId: this.config.agentId,
+      nowMs,
+      ...(activeTaints.length > 0 ? { activeTaints } : {})
+    };
     if (environment) evalInput.environment = environment;
     const result = evaluatePolicy(effectiveForEval, evalInput, {});
+    if (sessionId && result.addedTaints && result.addedTaints.length > 0) {
+      this.recordSessionTaints(sessionId, result.addedTaints, nowMs);
+    }
 
     switch (result.effect) {
       case 'ALLOW':
@@ -389,6 +405,27 @@ export class Aithorized {
    * `maxUses` and non-zero local consumption are rewritten; the original policy
    * object is returned when nothing has been consumed.
    */
+  private activeSessionTaints(sessionId: string, nowMs: number): string[] {
+    const map = this.sessionTaints.get(sessionId);
+    if (!map) return [];
+    const active: string[] = [];
+    for (const [taint, expiresAt] of map.entries()) {
+      if (expiresAt > nowMs) active.push(taint);
+      else map.delete(taint);
+    }
+    return active;
+  }
+
+  private recordSessionTaints(sessionId: string, taints: readonly string[], nowMs: number, ttlMs = 15 * 60 * 1000): void {
+    let map = this.sessionTaints.get(sessionId);
+    if (!map) {
+      map = new Map<string, number>();
+      this.sessionTaints.set(sessionId, map);
+    }
+    const expiresAt = nowMs + ttlMs;
+    for (const taint of taints) map.set(taint, expiresAt);
+  }
+
   private effectiveWithLocalUses(effective: EffectivePolicy): EffectivePolicy {
     const autoRules = effective.autoRules;
     if (!autoRules.length) return effective;
@@ -414,7 +451,14 @@ export class Aithorized {
     const payloadHashValue = payloadHash(args);
     const preview = redactForPreview(args, this.redaction ?? {});
     let dryRunPreview: DryRunPreview | null = null;
-    if (options.dryRun) dryRunPreview = await options.dryRun(args);
+    if (options.dryRun) {
+      dryRunPreview = await options.dryRun(args);
+    } else if (options.previewProviders && options.previewProviders.length > 0) {
+      const vp = await runPreviewProviders(options.previewProviders, action, toRecord(args));
+      if (vp) {
+        dryRunPreview = { kind: vp.kind, title: vp.title, summary: vp } as unknown as DryRunPreview;
+      }
+    }
     const editableFields = options.editableFields ?? [];
 
     const ttlSeconds = result.ttlSeconds ?? effective.defaults.ttlSeconds;

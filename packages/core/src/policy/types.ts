@@ -63,6 +63,8 @@ export interface RuleMatch {
   args?: Record<string, ArgPredicate>;
   /** Structured shell command matching using analyzeCommand(). */
   command?: CommandMatch;
+  /** Match only when any of these session taints are active. */
+  sessionTaints?: string[];
 }
 
 export interface PolicyRule {
@@ -81,6 +83,14 @@ export interface PolicyRule {
   approversRequired?: number;
   /** Default from defaults.ttlSeconds, clamped to [30, 3600]. */
   ttlSeconds?: number;
+  /** Session taints attached when this rule matches (e.g. ["touched_secrets"]). */
+  addTaints?: string[];
+  /** Optional routing group (e.g. "dba", "devops", "leads"). */
+  routingGroup?: string;
+  /** Optional TTL percentage [10..90] after which escalation triggers. */
+  escalationAtPercent?: number;
+  /** Allow desktop WebAuthn/Passkey approval for LOW/MEDIUM rules. */
+  allowDesktopPasskey?: boolean;
 }
 
 export interface PolicyDefaults {
@@ -114,6 +124,12 @@ export interface AutoRule {
   maxUses?: number;
   /** Uses consumed so far (supplied by the caller; 0 by default). */
   uses?: number;
+  /** Cumulative numeric budget over a payload argument (e.g. refund amount). */
+  budget?: {
+    field: string;
+    maxTotal: number;
+    consumed?: number;
+  };
 }
 
 export type PauseMode = 'PASSTHROUGH' | 'AUTO_APPROVE' | 'AUTO_DENY';
@@ -170,6 +186,8 @@ export interface EvalInput {
   environment?: string;
   /** Current time in ms epoch. */
   nowMs: number;
+  /** Active session taints for sequential rules. */
+  activeTaints?: string[];
 }
 
 export interface EvalFlags {
@@ -199,4 +217,8 @@ export interface EvalResult {
   ttlSeconds?: number;
   /** True when a degraded (stale/missing/invalid) policy was in force. */
   degraded?: boolean;
+  /** Taints added by the matched rule. */
+  addedTaints?: string[];
+  /** Routing group from the matched rule. */
+  routingGroup?: string;
 }
