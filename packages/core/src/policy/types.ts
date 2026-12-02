@@ -32,6 +32,8 @@ export interface RuleMatch {
 
 export interface PolicyRule {
   id: string;
+  /** Human-readable name for the rule (displayed in app & dashboard). */
+  name?: string;
   match: RuleMatch;
   effect: Effect;
   /** Required for effect REQUIRE_APPROVAL. */

@@ -31,6 +31,7 @@ const argPredicateSchema = z
 const ruleSchema = z
   .object({
     id: z.string().min(1),
+    name: z.string().trim().min(1).max(120).optional(),
     match: z
       .object({
         tool: z.string().min(1),
