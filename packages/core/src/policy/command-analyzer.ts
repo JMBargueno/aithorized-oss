@@ -37,13 +37,18 @@ export interface CommandAnalysis {
   flags: string[];
   intents: CommandIntent[];
   hasSensitiveTarget: boolean;
+  /** True when the command uses dynamic/obfuscated constructs (eval, unexpanded vars, pipe-to-shell, max depth, etc.). */
+  opaque: boolean;
+  /** Specific evasion/obfuscation signals detected during analysis. */
+  evasionSignals: string[];
   suggestions: CommandPatternSuggestion[];
 }
 
-const SHELL_NOISE = new Set(['cd', 'echo', 'printf', 'export', 'set', 'unset', 'true', 'false', 'exit', 'return', 'test', '[']);
-const SHELL_WRAPPERS = new Set(['sudo', 'env', 'nohup', 'time', 'command', 'nice', 'ionice']);
-const SHELL_RUNTIMES = new Set(['python', 'python3', 'node', 'bash', 'sh', 'zsh', 'npx', 'tsx', 'uv', 'ruby', 'perl', 'php']);
-const PIPE_FILTERS = new Set(['head', 'tail', 'wc', 'sort', 'uniq', 'tr', 'cut', 'tee', 'less', 'more', 'cat', 'xargs']);
+const SHELL_NOISE = new Set(['cd', 'echo', 'printf', 'export', 'set', 'unset', 'true', 'false', 'exit', 'return', 'test', '[', ':']);
+const SHELL_WRAPPERS = new Set(['sudo', 'env', 'nohup', 'time', 'command', 'nice', 'ionice', 'exec']);
+const SHELL_RUNTIMES = new Set(['python', 'python3', 'node', 'bash', 'sh', 'zsh', 'dash', 'ksh', 'npx', 'tsx', 'uv', 'ruby', 'perl', 'php']);
+const PIPE_FILTERS = new Set(['head', 'tail', 'wc', 'sort', 'uniq', 'tr', 'cut', 'tee', 'less', 'more', 'cat']);
+const EVAL_BUILTINS = new Set(['eval', 'source', '.']);
 
 const READ_TOOLS = new Set(['cat', 'head', 'tail', 'less', 'more', 'grep', 'rg', 'find', 'ls', 'stat', 'read', 'get', 'list', 'psql', 'sqlite3']);
 const WRITE_TOOLS = new Set(['cp', 'mv', 'tee', 'mkdir', 'touch', 'chmod', 'chown', 'ln', 'sed', 'awk', 'tar', 'unzip', 'zip']);
@@ -88,12 +93,140 @@ function dirnameOf(p: string): string | null {
   return dir && dir !== '.' ? dir : null;
 }
 
+function normalizePath(raw: string): string {
+  const unified = raw.replace(/\\/g, '/');
+  if (!unified.includes('/..') && !unified.includes('../') && !unified.includes('/./') && !unified.includes('//')) {
+    return unified;
+  }
+  const hasRoot = unified.startsWith('/');
+  const hasHome = unified.startsWith('~/');
+  const driveMatch = /^([A-Za-z]:)\//.exec(unified);
+  const prefix = hasHome ? '~/' : driveMatch ? `${driveMatch[1]}/` : hasRoot ? '/' : '';
+  const body = prefix ? unified.slice(prefix.length) : unified;
+  const parts: string[] = [];
+  for (const part of body.split('/')) {
+    if (!part || part === '.') continue;
+    if (part === '..') {
+      if (parts.length > 0 && parts[parts.length - 1] !== '..') {
+        parts.pop();
+      } else if (!hasRoot && !driveMatch) {
+        parts.push('..');
+      }
+    } else {
+      parts.push(part);
+    }
+  }
+  return prefix + parts.join('/') || (hasRoot ? '/' : '.');
+}
+
 function isSensitive(p: string): boolean {
-  return SENSITIVE_PATTERN.test(p.replace(/\\/g, '/'));
+  return SENSITIVE_PATTERN.test(normalizePath(p));
 }
 
 function isUrl(token: string): boolean {
   return /^(https?|s3|gs):\/\/\S+/i.test(token);
+}
+
+/** Extract nested subshell / process-substitution / backtick inner commands outside single quotes. */
+function extractEmbeddedCommands(command: string): { embedded: string[]; unclosed: boolean } {
+  const embedded: string[] = [];
+  let inSingle = false;
+  let inDouble = false;
+  let unclosed = false;
+
+  for (let i = 0; i < command.length; i++) {
+    const ch = command[i] ?? '';
+    const next = command[i + 1] ?? '';
+
+    if (inSingle) {
+      if (ch === "'") inSingle = false;
+      continue;
+    }
+    if (ch === '\\' && i + 1 < command.length) {
+      i++;
+      continue;
+    }
+    if (ch === "'" && !inDouble) {
+      inSingle = true;
+      continue;
+    }
+    if (ch === '"') {
+      inDouble = !inDouble;
+      continue;
+    }
+
+    // Backtick command substitution: `...`
+    if (ch === '`') {
+      let j = i + 1;
+      let inner = '';
+      let closed = false;
+      while (j < command.length) {
+        const c = command[j] ?? '';
+        if (c === '\\' && j + 1 < command.length) {
+          inner += command[j + 1] ?? '';
+          j += 2;
+          continue;
+        }
+        if (c === '`') {
+          closed = true;
+          break;
+        }
+        inner += c;
+        j++;
+      }
+      if (closed) {
+        if (inner.trim()) embedded.push(inner.trim());
+        i = j;
+      } else {
+        unclosed = true;
+        if (inner.trim()) embedded.push(inner.trim());
+        break;
+      }
+      continue;
+    }
+
+    // Balanced $(...), <(...), >(...)
+    if ((ch === '$' || ch === '<' || ch === '>') && next === '(') {
+      let depth = 1;
+      let j = i + 2;
+      let subSingle = false;
+      let subDouble = false;
+      while (j < command.length && depth > 0) {
+        const c = command[j] ?? '';
+        if (subSingle) {
+          if (c === "'") subSingle = false;
+        } else if (c === '\\' && j + 1 < command.length) {
+          j += 2;
+          continue;
+        } else if (c === "'" && !subDouble) {
+          subSingle = true;
+        } else if (c === '"') {
+          subDouble = !subDouble;
+        } else if (!subDouble) {
+          if (c === '(') depth++;
+          else if (c === ')') depth--;
+        }
+        j++;
+      }
+      if (depth === 0) {
+        const inner = command.slice(i + 2, j - 1).trim();
+        if (inner) embedded.push(inner);
+        i = j - 1;
+      } else {
+        unclosed = true;
+        const inner = command.slice(i + 2).trim();
+        if (inner) embedded.push(inner);
+        break;
+      }
+    }
+  }
+
+  if (inSingle || inDouble) unclosed = true;
+  return { embedded, unclosed };
+}
+
+function hasVarExpansion(token: string): boolean {
+  return /\$(?:[A-Za-z_][A-Za-z0-9_]*|\{[^}]+\})/.test(token);
 }
 
 /** Split command string into segments on `&&`, `||`, `;`, `|`, `\n` outside quotes. */
@@ -177,6 +310,12 @@ export function tokenizeSegment(segment: string): string[] {
       continue;
     }
 
+    if (ch === '\\' && i + 1 < segment.length) {
+      buf += next;
+      i++;
+      continue;
+    }
+
     if (ch === '"' || ch === "'") {
       quote = ch;
       continue;
@@ -211,7 +350,7 @@ function classifyFileToken(token: string): 'file' | 'path' | 'none' {
   return 'none';
 }
 
-/** Analyze a shell command string for tools, subcommands, paths, files, URLs, flags, and intents. */
+/** Analyze a shell command string for tools, subcommands, paths, files, URLs, flags, intents, and evasion signals. */
 export function analyzeCommand(command: string, depth = 0): CommandAnalysis {
   const tools: DetectedTool[] = [];
   const pathMap = new Map<string, DetectedPath>();
@@ -219,15 +358,16 @@ export function analyzeCommand(command: string, depth = 0): CommandAnalysis {
   const urlSet = new Set<string>();
   const flagSet = new Set<string>();
   const intentSet = new Set<CommandIntent>();
+  const evasionSet = new Set<string>();
 
   const recordPath = (rawPath: string) => {
-    const p = rawPath.replace(/[\\/]+$/, '') || '/';
-    if (!p || p === '.' || p === '~' || p === '/dev' || p === '/dev/null') return;
-    if (!pathMap.has(p)) pathMap.set(p, { path: p, sensitive: isSensitive(p) });
+    const normalized = normalizePath(rawPath).replace(/[\\/]+$/, '') || '/';
+    if (!normalized || normalized === '.' || normalized === '~' || normalized === '/dev' || normalized === '/dev/null') return;
+    if (!pathMap.has(normalized)) pathMap.set(normalized, { path: normalized, sensitive: isSensitive(normalized) });
   };
 
   const recordFile = (rawFile: string, access: DetectedFile['access']) => {
-    const cleaned = rawFile.replace(/^@/, '');
+    const cleaned = normalizePath(rawFile.replace(/^@/, ''));
     if (!cleaned || cleaned === '/dev/null') return;
     const existing = fileMap.get(cleaned);
     if (!existing) {
@@ -247,6 +387,9 @@ export function analyzeCommand(command: string, depth = 0): CommandAnalysis {
   const inspectToken = (raw: string, defaultAccess: DetectedFile['access']) => {
     const t = unquote(raw);
     if (!t || t === '/dev/null') return;
+    if (hasVarExpansion(t)) {
+      evasionSet.add('dynamic_var_expansion');
+    }
     if (isUrl(t)) {
       urlSet.add(t);
       intentSet.add('network');
@@ -264,14 +407,17 @@ export function analyzeCommand(command: string, depth = 0): CommandAnalysis {
     for (const u of sub.urls) urlSet.add(u);
     for (const fl of sub.flags) flagSet.add(fl);
     for (const i of sub.intents) intentSet.add(i);
+    for (const ev of sub.evasionSignals) evasionSet.add(ev);
   };
 
-  // Extract $(...) subshells recursively (bounded depth)
-  if (depth < 2) {
-    const subshellRe = /\$\(([^()]+)\)/g;
-    let m: RegExpExecArray | null;
-    while ((m = subshellRe.exec(command)) !== null) {
-      if (m[1]) mergeSubAnalysis(analyzeCommand(m[1], depth + 1));
+  // Extract $(...), `...`, <(...), >(...) embedded commands recursively (bounded depth)
+  const { embedded, unclosed } = extractEmbeddedCommands(command);
+  if (unclosed) evasionSet.add('unclosed_quote');
+  for (const subCmd of embedded) {
+    if (depth < 3) {
+      mergeSubAnalysis(analyzeCommand(subCmd, depth + 1));
+    } else {
+      evasionSet.add('max_depth_exceeded');
     }
   }
 
@@ -286,7 +432,7 @@ export function analyzeCommand(command: string, depth = 0): CommandAnalysis {
       idx++;
     }
 
-    // Strip sudo / env / nohup wrappers
+    // Strip sudo / env / nohup / exec wrappers
     while (idx < tokens.length && SHELL_WRAPPERS.has(basenameOf(tokens[idx] ?? '').toLowerCase())) {
       const wrapperName = basenameOf(tokens[idx] ?? '').toLowerCase();
       if (wrapperName === 'sudo') flagSet.add('sudo');
@@ -297,23 +443,13 @@ export function analyzeCommand(command: string, depth = 0): CommandAnalysis {
       }
     }
 
-    const headRaw = tokens[idx];
-    if (!headRaw) continue;
-    const headBase = basenameOf(headRaw).toLowerCase();
-
-    // Handle `cd <dir>` by recording its path, then skip noise
-    if (headBase === 'cd') {
-      const target = tokens[idx + 1];
-      if (target) inspectToken(target, 'read');
-      continue;
-    }
-    if (SHELL_NOISE.has(headBase)) continue;
-
-    // Handle redirections across the segment
+    // Parse redirections BEFORE checking SHELL_NOISE so `echo ... >> ~/.ssh/authorized_keys` is never missed (PG-02).
     const cleanTokens: string[] = [];
+    let hadWriteRedir = false;
+    let hadAnyRedir = false;
     for (let i = idx; i < tokens.length; i++) {
       const tok = tokens[i] ?? '';
-      const redirMatch = tok.match(/^(?:\d*)(>>|>|<)(.*)$/);
+      const redirMatch = tok.match(/^(?:(?:\d*|&))(>>|>|<)(.*)$/);
       if (redirMatch) {
         const op = redirMatch[1];
         const inlineTarget = redirMatch[2];
@@ -321,8 +457,12 @@ export function analyzeCommand(command: string, depth = 0): CommandAnalysis {
         if (!inlineTarget && target) i++;
         if (target && target !== '/dev/null' && !target.startsWith('&')) {
           const access: DetectedFile['access'] = op === '<' ? 'read' : 'write';
-          inspectToken(target, access);
+          const unquotedTarget = unquote(target);
+          if (hasVarExpansion(unquotedTarget)) evasionSet.add('dynamic_var_expansion');
+          recordFile(unquotedTarget, access);
           intentSet.add(access === 'read' ? 'read' : 'write');
+          hadAnyRedir = true;
+          if (access === 'write') hadWriteRedir = true;
         }
         continue;
       }
@@ -331,16 +471,93 @@ export function analyzeCommand(command: string, depth = 0): CommandAnalysis {
 
     const cmdToken = cleanTokens[0];
     if (!cmdToken) continue;
+    if (hasVarExpansion(cmdToken)) {
+      evasionSet.add('dynamic_command');
+    }
     const cmdName = basenameOf(cmdToken);
     const cmdLower = cmdName.toLowerCase();
 
+    // Handle `cd <dir>` by recording its path, then skip noise unless redirections occurred.
+    if (cmdLower === 'cd') {
+      const target = cleanTokens[1];
+      if (target) inspectToken(target, 'read');
+      if (!hadAnyRedir) continue;
+    }
+    if (SHELL_NOISE.has(cmdLower)) {
+      if (hadWriteRedir) {
+        tools.push({ name: cmdName, primary: true, glob: `*${cmdName}*` });
+      }
+      continue;
+    }
+
+    // Detect `eval` / `source` / `.` dynamic execution (PG-03)
+    if (EVAL_BUILTINS.has(cmdLower)) {
+      intentSet.add('exec');
+      evasionSet.add('eval_or_source');
+      const rest = cleanTokens.slice(1).join(' ');
+      if (rest && depth < 3) {
+        mergeSubAnalysis(analyzeCommand(rest, depth + 1));
+      }
+      tools.push({ name: cmdName, primary: true, glob: `*${cmdName}*` });
+      continue;
+    }
+
+    // Handle `xargs <cmd ...>` by analyzing the executed target command (PG-03)
+    if (cmdLower === 'xargs') {
+      intentSet.add('exec');
+      let targetIdx = 1;
+      while (targetIdx < cleanTokens.length && (cleanTokens[targetIdx] ?? '').startsWith('-')) {
+        const fl = cleanTokens[targetIdx] ?? '';
+        flagSet.add(fl);
+        targetIdx++;
+        if (['-I', '-L', '-n', '-P', '-d', '-E', '-s'].includes(fl) && targetIdx < cleanTokens.length) {
+          targetIdx++;
+        }
+      }
+      const targetCmd = cleanTokens.slice(targetIdx).join(' ');
+      if (targetCmd && depth < 3) {
+        mergeSubAnalysis(analyzeCommand(targetCmd, depth + 1));
+      } else {
+        evasionSet.add('xargs_dynamic');
+      }
+      tools.push({ name: 'xargs', primary: true, glob: '*xargs*' });
+      continue;
+    }
+
+    // Handle `find ... -exec <cmd> ... \;` (PG-03)
+    if (cmdLower === 'find') {
+      const execIdx = cleanTokens.findIndex((t) => t === '-exec' || t === '-execdir' || t === '-ok');
+      if (execIdx !== -1) {
+        intentSet.add('exec');
+        const execTokens: string[] = [];
+        for (let j = execIdx + 1; j < cleanTokens.length; j++) {
+          const tok = cleanTokens[j] ?? '';
+          if (tok === ';' || tok === '+') break;
+          execTokens.push(tok);
+        }
+        if (execTokens.length > 0 && depth < 3) {
+          mergeSubAnalysis(analyzeCommand(execTokens.join(' '), depth + 1));
+        }
+      }
+    }
+
+    // Detect piping into a shell/runtime interpreter (e.g. `base64 -d | sh`, `curl ... | bash`)
+    if (piped && SHELL_RUNTIMES.has(cmdLower)) {
+      evasionSet.add('pipe_to_interpreter');
+      intentSet.add('exec');
+    }
+
     // Handle `bash -c "..."` / `sh -c "..."` inline scripts recursively
-    if ((cmdLower === 'bash' || cmdLower === 'sh' || cmdLower === 'zsh') && depth < 2) {
+    if (cmdLower === 'bash' || cmdLower === 'sh' || cmdLower === 'zsh' || cmdLower === 'dash' || cmdLower === 'ksh') {
       const cIdx = cleanTokens.indexOf('-c');
       const inlineScript = cIdx !== -1 ? cleanTokens[cIdx + 1] : undefined;
       if (inlineScript) {
         intentSet.add('exec');
-        mergeSubAnalysis(analyzeCommand(inlineScript, depth + 1));
+        if (depth < 3) {
+          mergeSubAnalysis(analyzeCommand(inlineScript, depth + 1));
+        } else {
+          evasionSet.add('max_depth_exceeded');
+        }
         continue;
       }
     }
@@ -402,6 +619,10 @@ export function analyzeCommand(command: string, depth = 0): CommandAnalysis {
           i++;
         }
         continue;
+      }
+
+      if (hasVarExpansion(arg)) {
+        evasionSet.add('dynamic_var_expansion');
       }
 
       if (isUrl(arg) || classifyFileToken(arg) !== 'none') {
@@ -488,5 +709,7 @@ export function analyzeCommand(command: string, depth = 0): CommandAnalysis {
     }
   }
 
-  return { tools: dedupTools, paths, files, urls, urlHosts, flags, intents, hasSensitiveTarget, suggestions };
+  const evasionSignals = [...evasionSet];
+  const opaque = evasionSignals.length > 0;
+  return { tools: dedupTools, paths, files, urls, urlHosts, flags, intents, hasSensitiveTarget, opaque, evasionSignals, suggestions };
 }

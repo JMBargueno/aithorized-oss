@@ -7,7 +7,7 @@ import type {
   PolicyRule,
   RiskLevel
 } from './types.js';
-import { ruleMatches } from './match.js';
+import { isOpaqueCommandInput, ruleMatches } from './match.js';
 import { PolicyError } from '../errors.js';
 
 /**
@@ -53,7 +53,8 @@ function ruleRisk(rule: PolicyRule): RiskLevel {
 }
 
 function ruleMatchesAutoRule(autoRule: AutoRule, input: EvalInput): boolean {
-  if (!ruleMatches(autoRule.match, input)) return false;
+  if (isOpaqueCommandInput(input.args)) return false;
+  if (!ruleMatches(autoRule.match, input, { strictAllow: true })) return false;
   if (autoRule.agentIds && autoRule.agentIds.length > 0) {
     if (!input.agentId || !autoRule.agentIds.includes(input.agentId)) return false;
   }
@@ -143,7 +144,7 @@ export function evaluatePolicy(policy: EffectivePolicy, input: EvalInput, flags:
     return { effect: 'OBSERVE', reason: 'OBSERVE_RULE', ruleId: observeRule.id, degraded };
   }
 
-  const allowRule = firstMatchingRule(rules, (r) => r.effect === 'ALLOW' && ruleMatches(r.match, input));
+  const allowRule = firstMatchingRule(rules, (r) => r.effect === 'ALLOW' && ruleMatches(r.match, input, { strictAllow: true }));
   if (allowRule) {
     return { effect: 'ALLOW', reason: 'ALLOW_RULE', ruleId: allowRule.id, degraded };
   }

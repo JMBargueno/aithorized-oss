@@ -64,8 +64,15 @@ export interface BrokerOptions {
   socketDir: string;
   /** The base environment for every MCP server (PATH, HOME…); each server's own `env` is added on top. */
   baseEnv?: NodeJS.ProcessEnv;
+  /** Unix socket file mode (POSIX only). Defaults to 0o660 (owner+group, never world-writable 0o666, PG-05). */
+  socketMode?: number;
+  /** Maximum concurrent connections per MCP server socket (prevents local fork-bomb DoS, PG-05). Default 16. */
+  maxConnections?: number;
   log?: (line: string) => void;
 }
+
+const DEFAULT_SOCKET_MODE = 0o660;
+const DEFAULT_MAX_CONNECTIONS = 16;
 
 export interface Broker {
   sockets: Record<string, string>;
@@ -75,6 +82,8 @@ export interface Broker {
 /** Start one socket per server. Each connection gets its own MCP server process and proxy. */
 export async function startBroker(options: BrokerOptions): Promise<Broker> {
   const log = options.log ?? (() => {});
+  const socketMode = options.socketMode ?? DEFAULT_SOCKET_MODE;
+  const maxConnections = options.maxConnections ?? DEFAULT_MAX_CONNECTIONS;
   const servers: Server[] = [];
   const sockets: Record<string, string> = {};
   const live = new Set<Socket>();
@@ -82,17 +91,27 @@ export async function startBroker(options: BrokerOptions): Promise<Broker> {
   for (const [name, server] of Object.entries(options.config.servers)) {
     const path = socketPath(options.socketDir, name);
     if (process.platform !== 'win32') rmSync(path, { force: true });
+    let activeForServer = 0;
     const listener = createServer((socket) => {
+      if (activeForServer >= maxConnections) {
+        log(`[aithorized-mcp-broker] ${name}: connection limit (${maxConnections}) reached; rejecting`);
+        socket.destroy();
+        return;
+      }
+      activeForServer++;
       live.add(socket);
       serveConnection(name, server, socket, options, log);
-      socket.on('close', () => live.delete(socket));
+      socket.on('close', () => {
+        activeForServer = Math.max(0, activeForServer - 1);
+        live.delete(socket);
+      });
     });
     await new Promise<void>((resolve, reject) => {
       listener.once('error', reject);
       listener.listen(path, () => resolve());
     });
-    // The agent (another user) must be able to connect: the socket carries no credentials, only guarded MCP.
-    if (process.platform !== 'win32') chmodSync(path, 0o666);
+    // Restrict socket to owner + group by default (PG-05).
+    if (process.platform !== 'win32') chmodSync(path, socketMode);
     servers.push(listener);
     sockets[name] = path;
     log(`[aithorized-mcp-broker] ${name}: listening on ${path}`);

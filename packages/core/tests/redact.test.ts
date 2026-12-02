@@ -56,4 +56,26 @@ describe('payload redaction (T-16)', () => {
   it('throws on an invalid value regex', () => {
     expect(() => redactForPreview({ a: 1 }, { valueRegexes: ['(' ] })).toThrowError(/valueRegex/);
   });
+
+  it('redacts secret keys case-insensitively and redacts common secret tokens in values (PG-06)', () => {
+    const result = redactForPreview({
+      PASSWORD: 'secret',
+      API_KEY: 'abc',
+      Authorization: 'Basic xyz',
+      Cookie: 'sid=123',
+      cmd1: 'curl -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.payload.sig" https://api.example.com',
+      cmd2: 'export AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE',
+      cmd3: 'echo "-----BEGIN PRIVATE KEY-----\\nabc"',
+      safe: 'ls -la /workspace'
+    });
+    const paths = new Map(result.fields.map((f) => [f.path, f]));
+    expect(paths.get('/PASSWORD')?.value).toBe(REDACTED_VALUE);
+    expect(paths.get('/API_KEY')?.value).toBe(REDACTED_VALUE);
+    expect(paths.get('/Authorization')?.value).toBe(REDACTED_VALUE);
+    expect(paths.get('/Cookie')?.value).toBe(REDACTED_VALUE);
+    expect(paths.get('/cmd1')?.value).toBe(REDACTED_VALUE);
+    expect(paths.get('/cmd2')?.value).toBe(REDACTED_VALUE);
+    expect(paths.get('/cmd3')?.value).toBe(REDACTED_VALUE);
+    expect(paths.get('/safe')?.value).toBe('ls -la /workspace');
+  });
 });

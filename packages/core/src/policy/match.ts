@@ -8,8 +8,17 @@ import type { ArgPredicate, CommandMatch, RuleMatch, EvalInput } from './types.j
  * Pure functions, no side effects, no randomness.
  */
 
+const MAX_CACHE_ENTRIES = 2048;
 const globCache = new Map<string, RegExp>();
 const regexCache = new Map<string, RegExp>();
+
+function cacheSet(cache: Map<string, RegExp>, key: string, value: RegExp): void {
+  if (cache.size >= MAX_CACHE_ENTRIES) {
+    const oldest = cache.keys().next().value;
+    if (oldest !== undefined) cache.delete(oldest);
+  }
+  cache.set(key, value);
+}
 
 function escapeRegExp(ch: string): string {
   return /[.*+?^${}()|[\]\\]/.test(ch) ? '\\' + ch : ch;
@@ -41,7 +50,7 @@ export function compilePolicyRegex(pattern: string): RegExp {
     }
   }
   const re = new RegExp(body, flags);
-  regexCache.set(pattern, re);
+  cacheSet(regexCache, pattern, re);
   return re;
 }
 
@@ -59,7 +68,7 @@ export function toolMatches(pattern: string, tool: string): boolean {
       else body += escapeRegExp(ch);
     }
     re = new RegExp(`^${body}$`);
-    globCache.set(pattern, re);
+    cacheSet(globCache, pattern, re);
   }
   return re.test(tool);
 }
@@ -186,29 +195,54 @@ function anyGlobMatches(patterns: string[], candidates: string[]): boolean {
   return false;
 }
 
+function allGlobsMatch(patterns: string[], candidates: string[]): boolean {
+  if (candidates.length === 0) return false;
+  return candidates.every((cand) => patterns.some((pat) => toolMatches(pat, cand)));
+}
+
+export interface MatchOptions {
+  /**
+   * Strict allowlist semantics (used for ALLOW and AutoRule evaluation, PG-01):
+   * - Opaque/evasive commands (eval, unexpanded vars, pipe-to-shell, max depth, unclosed quotes) NEVER match.
+   * - Every detected tool, path, URL, and intent in a chained command must satisfy the rule's allowlist (`ALL`),
+   *   preventing command-chaining bypasses like `ls /workspace && curl evil.com`.
+   */
+  strictAllow?: boolean;
+}
+
 /** Evaluate structured shell command matching using `analyzeCommand()`. */
-export function commandMatches(cmdMatch: CommandMatch, args: Record<string, unknown>): boolean {
+export function commandMatches(cmdMatch: CommandMatch, args: Record<string, unknown>, options: MatchOptions = {}): boolean {
   const cmdText = extractCommandText(args);
   if (!cmdText) return false;
   const analysis = analyzeCommand(cmdText);
+  const strict = options.strictAllow === true;
+
+  // An opaque/evasive command can never satisfy an ALLOW or AutoRule (fail-closed, PG-03).
+  if (strict && analysis.opaque) return false;
+
+  const listMatch = strict ? allGlobsMatch : anyGlobMatches;
 
   if (cmdMatch.tools && cmdMatch.tools.length > 0) {
     const names = analysis.tools.map((t) => t.name);
-    if (!anyGlobMatches(cmdMatch.tools, names)) return false;
+    if (!listMatch(cmdMatch.tools, names)) return false;
   }
 
   if (cmdMatch.subcommands && cmdMatch.subcommands.length > 0) {
     const subs = analysis.tools.map((t) => t.subcommand).filter((s): s is string => typeof s === 'string');
-    if (!anyGlobMatches(cmdMatch.subcommands, subs)) return false;
+    if (!listMatch(cmdMatch.subcommands, subs)) return false;
   }
 
   if (cmdMatch.intents && cmdMatch.intents.length > 0) {
-    if (!cmdMatch.intents.some((intent) => analysis.intents.includes(intent))) return false;
+    if (strict) {
+      if (analysis.intents.length === 0 || !analysis.intents.every((intent) => cmdMatch.intents!.includes(intent))) return false;
+    } else if (!cmdMatch.intents.some((intent) => analysis.intents.includes(intent))) {
+      return false;
+    }
   }
 
   const allPaths = [...analysis.paths.map((p) => p.path), ...analysis.files.map((f) => f.path)];
   if (cmdMatch.paths && cmdMatch.paths.length > 0) {
-    if (!anyGlobMatches(cmdMatch.paths, allPaths)) return false;
+    if (!listMatch(cmdMatch.paths, allPaths)) return false;
   }
   if (cmdMatch.excludePaths && cmdMatch.excludePaths.length > 0) {
     if (anyGlobMatches(cmdMatch.excludePaths, allPaths)) return false;
@@ -216,7 +250,7 @@ export function commandMatches(cmdMatch: CommandMatch, args: Record<string, unkn
 
   if (cmdMatch.urls && cmdMatch.urls.length > 0) {
     const urlTargets = [...analysis.urls, ...analysis.urlHosts];
-    if (!anyGlobMatches(cmdMatch.urls, urlTargets)) return false;
+    if (!listMatch(cmdMatch.urls, urlTargets)) return false;
   }
 
   if (cmdMatch.flags && cmdMatch.flags.length > 0) {
@@ -239,7 +273,7 @@ export function commandMatches(cmdMatch: CommandMatch, args: Record<string, unkn
  * command matching holds. A predicate referencing an absent argument fails
  * the rule.
  */
-export function ruleMatches(match: RuleMatch, input: EvalInput): boolean {
+export function ruleMatches(match: RuleMatch, input: EvalInput, options: MatchOptions = {}): boolean {
   if (!toolMatches(match.tool, input.tool)) return false;
 
   if (match.agentIds && match.agentIds.length > 0) {
@@ -263,8 +297,16 @@ export function ruleMatches(match: RuleMatch, input: EvalInput): boolean {
   }
 
   if (match.command) {
-    if (!commandMatches(match.command, args)) return false;
+    if (!commandMatches(match.command, args, options)) return false;
   }
 
   return true;
+}
+
+/** True when `args` contains a shell command that `analyzeCommand()` flags as opaque/evasive. */
+export function isOpaqueCommandInput(args: Record<string, unknown> | undefined): boolean {
+  if (!args) return false;
+  const cmdText = extractCommandText(args);
+  if (!cmdText) return false;
+  return analyzeCommand(cmdText).opaque;
 }

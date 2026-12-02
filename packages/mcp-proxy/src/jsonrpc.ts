@@ -44,3 +44,19 @@ export function methodOf(msg: JsonRpcMessage): string | undefined {
 /** The MCP method used to invoke a tool. */
 export const TOOLS_CALL = 'tools/call';
 export const TOOLS_LIST = 'tools/list';
+/** Additional sensitive MCP methods that must pass through the policy gate (PG-04). */
+export const RESOURCES_READ = 'resources/read';
+export const RESOURCES_SUBSCRIBE = 'resources/subscribe';
+export const PROMPTS_GET = 'prompts/get';
+export const SAMPLING_CREATE_MESSAGE = 'sampling/createMessage';
+
+export const GUARDED_AGENT_METHODS: ReadonlySet<string> = new Set([
+  TOOLS_CALL,
+  RESOURCES_READ,
+  RESOURCES_SUBSCRIBE,
+  PROMPTS_GET
+]);
+
+export const GUARDED_UPSTREAM_METHODS: ReadonlySet<string> = new Set([
+  SAMPLING_CREATE_MESSAGE
+]);

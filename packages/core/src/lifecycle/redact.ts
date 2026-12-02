@@ -39,9 +39,22 @@ export const DEFAULT_KEY_GLOBS = [
   '*secret*',
   '*token*',
   '*credential*',
-  '*apiKey*',
+  '*apikey*',
   '*api_key*',
-  '*privateKey*'
+  '*privatekey*',
+  '*private_key*',
+  '*authorization*',
+  '*cookie*'
+];
+
+/** High-confidence secret value patterns redacted by default in previews (PG-06). */
+export const DEFAULT_VALUE_REGEXES = [
+  '\\bAKIA[0-9A-Z]{16}\\b',
+  '\\bgh[pousr]_[A-Za-z0-9]{20,}\\b',
+  '\\bsk-(?:proj-|ant-)?[A-Za-z0-9_-]{20,}\\b',
+  '\\bsk_(?:live|test)_[A-Za-z0-9]{16,}\\b',
+  '-----BEGIN [A-Z ]*PRIVATE KEY-----',
+  '\\bBearer\\s+[A-Za-z0-9._-]{20,}\\b'
 ];
 
 function escapePointer(segment: string): string {
@@ -77,7 +90,8 @@ function stringPreview(value: unknown, maxLength: number): string {
 }
 
 function isSecretKey(segment: string, keyGlobs: string[]): boolean {
-  return keyGlobs.some((glob) => toolMatches(glob, segment));
+  const lower = segment.toLowerCase();
+  return keyGlobs.some((glob) => toolMatches(glob.toLowerCase(), lower));
 }
 
 /**
@@ -121,7 +135,8 @@ function walk(value: unknown, pointer: string, segment: string | undefined, ctx:
 export function redactForPreview(payload: unknown, config: RedactionConfig = {}): RedactionResult {
   let valueRegexes: RegExp[];
   try {
-    valueRegexes = (config.valueRegexes ?? []).map((pattern) => new RegExp(pattern));
+    const patterns = [...DEFAULT_VALUE_REGEXES, ...(config.valueRegexes ?? [])];
+    valueRegexes = patterns.map((pattern) => new RegExp(pattern));
   } catch (err) {
     throw new Error(`invalid valueRegex: ${(err as Error).message}`, { cause: err });
   }
