@@ -53,7 +53,16 @@ export {
   clampTtl,
   evaluatePolicy
 } from './policy/evaluate.js';
-export { toolMatches, argMatches, ruleMatches, compilePolicyRegex } from './policy/match.js';
+export { toolMatches, argMatches, ruleMatches, commandMatches, resolveArgPath, compilePolicyRegex } from './policy/match.js';
+export { analyzeCommand, splitShellSegments, tokenizeSegment } from './policy/command-analyzer.js';
+export type {
+  CommandAnalysis,
+  CommandIntent,
+  CommandPatternSuggestion,
+  DetectedFile,
+  DetectedPath,
+  DetectedTool
+} from './policy/command-analyzer.js';
 export { mergePolicies, strictnessOf } from './policy/merge.js';
 export { activePause, assertPauseLimits, MAX_PAUSE_MS, PAUSE_MODES } from './policy/pause.js';
 export type { MergeOptions } from './policy/merge.js';
@@ -72,6 +81,7 @@ export type {
   Effect,
   UnmatchedDefault,
   ArgPredicate,
+  CommandMatch,
   RuleMatch,
   PolicyRule,
   PolicyDefaults,

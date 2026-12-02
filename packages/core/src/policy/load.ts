@@ -2,7 +2,7 @@ import { parse } from 'yaml';
 import { z } from 'zod';
 import { PolicyError } from '../errors.js';
 import { compilePolicyRegex } from './match.js';
-import type { PolicyDocument, PolicyRule } from './types.js';
+import type { ArgPredicate, PolicyDocument, PolicyRule } from './types.js';
 
 /**
  * Policy document loading and validation.
@@ -14,17 +14,47 @@ import type { PolicyDocument, PolicyRule } from './types.js';
 
 const RISK_LEVELS = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] as const;
 const EFFECTS = ['ALLOW', 'OBSERVE', 'REQUIRE_APPROVAL', 'DENY'] as const;
+const COMMAND_INTENTS = ['read', 'write', 'delete', 'network', 'exec'] as const;
 
-const argPredicateSchema = z
+const argPredicateSchema: z.ZodTypeAny = z.lazy(() =>
+  z
+    .object({
+      eq: z.unknown().optional(),
+      gt: z.number().optional(),
+      gte: z.number().optional(),
+      lt: z.number().optional(),
+      lte: z.number().optional(),
+      regex: z.string().optional(),
+      notRegex: z.string().optional(),
+      glob: z.string().optional(),
+      notGlob: z.string().optional(),
+      containsAll: z.array(z.string().min(1)).optional(),
+      allOf: z.array(argPredicateSchema).optional()
+    })
+    .strict()
+);
+
+const commandMatchSchema = z
   .object({
-    eq: z.unknown().optional(),
-    gt: z.number().optional(),
-    gte: z.number().optional(),
-    lt: z.number().optional(),
-    lte: z.number().optional(),
-    regex: z.string().optional(),
-    glob: z.string().optional(),
-    notGlob: z.string().optional()
+    tools: z.array(z.string().min(1)).optional(),
+    subcommands: z.array(z.string().min(1)).optional(),
+    intents: z.array(z.enum(COMMAND_INTENTS)).optional(),
+    paths: z.array(z.string().min(1)).optional(),
+    excludePaths: z.array(z.string().min(1)).optional(),
+    urls: z.array(z.string().min(1)).optional(),
+    flags: z.array(z.string().min(1)).optional(),
+    excludeFlags: z.array(z.string().min(1)).optional(),
+    sensitive: z.boolean().optional()
+  })
+  .strict();
+
+const ruleMatchSchema = z
+  .object({
+    tool: z.string().min(1),
+    agentIds: z.array(z.string().min(1)).optional(),
+    environments: z.array(z.string().min(1)).optional(),
+    args: z.record(z.string(), argPredicateSchema).optional(),
+    command: commandMatchSchema.optional()
   })
   .strict();
 
@@ -32,12 +62,9 @@ const ruleSchema = z
   .object({
     id: z.string().min(1),
     name: z.string().trim().min(1).max(120).optional(),
-    match: z
-      .object({
-        tool: z.string().min(1),
-        args: z.record(z.string(), argPredicateSchema).optional()
-      })
-      .strict(),
+    description: z.string().trim().min(1).max(500).optional(),
+    tags: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
+    match: ruleMatchSchema,
     effect: z.enum(EFFECTS),
     riskLevel: z.enum(RISK_LEVELS).optional(),
     approversRequired: z.number().int().min(1).max(10).optional(),
@@ -48,12 +75,7 @@ const ruleSchema = z
 const autoRuleSchema = z
   .object({
     id: z.string().min(1),
-    match: z
-      .object({
-        tool: z.string().min(1),
-        args: z.record(z.string(), argPredicateSchema).optional()
-      })
-      .strict(),
+    match: ruleMatchSchema,
     agentIds: z.array(z.string()).optional(),
     maxRiskLevel: z.enum(RISK_LEVELS).optional(),
     expiresAt: z.string(),
@@ -76,6 +98,27 @@ const policyDocumentSchema = z
   })
   .strict();
 
+function checkArgPredicateRegexes(predicate: ArgPredicate, ruleId: string, argName: string, source: string, depth = 0): void {
+  if (depth > 8) {
+    throw new PolicyError('POLICY_INVALID', `rule ${ruleId} in ${source}: predicate nesting too deep for arg '${argName}'`);
+  }
+  for (const field of ['regex', 'notRegex'] as const) {
+    const pattern = predicate[field];
+    if (typeof pattern === 'string') {
+      try {
+        compilePolicyRegex(pattern);
+      } catch {
+        throw new PolicyError('POLICY_INVALID', `rule ${ruleId} in ${source}: invalid ${field} for arg '${argName}'`);
+      }
+    }
+  }
+  if (predicate.allOf) {
+    for (const sub of predicate.allOf) {
+      checkArgPredicateRegexes(sub, ruleId, argName, source, depth + 1);
+    }
+  }
+}
+
 function semanticChecks(parsed: z.infer<typeof policyDocumentSchema>, source: string): void {
   const seen = new Set<string>();
   for (const rule of parsed.rules) {
@@ -88,13 +131,7 @@ function semanticChecks(parsed: z.infer<typeof policyDocumentSchema>, source: st
     }
     const args = rule.match.args ?? {};
     for (const [name, predicate] of Object.entries(args)) {
-      if (typeof predicate.regex === 'string') {
-        try {
-          compilePolicyRegex(predicate.regex);
-        } catch {
-          throw new PolicyError('POLICY_INVALID', `rule ${rule.id} in ${source}: invalid regex for arg '${name}'`);
-        }
-      }
+      checkArgPredicateRegexes(predicate, rule.id, name, source);
     }
   }
 

@@ -5,6 +5,8 @@
  * re-evaluates the same bundle and can only escalate risk, never lower it.
  */
 
+import type { CommandIntent } from './command-analyzer.js';
+
 export type RiskLevel = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
 
 export type Effect = 'ALLOW' | 'OBSERVE' | 'REQUIRE_APPROVAL' | 'DENY';
@@ -19,21 +21,58 @@ export interface ArgPredicate {
   lt?: number;
   lte?: number;
   regex?: string;
+  notRegex?: string;
   glob?: string;
   notGlob?: string;
+  /** Every substring or glob in the array must match (string values). */
+  containsAll?: string[];
+  /** Combine multiple predicates on the same argument (AND). */
+  allOf?: ArgPredicate[];
+}
+
+/** Structured shell command matching derived from `analyzeCommand()`. */
+export interface CommandMatch {
+  /** Match any detected tool name (glob, e.g. "git", "python*"). */
+  tools?: string[];
+  /** Match any detected subcommand (glob, e.g. "push", "delete*"). */
+  subcommands?: string[];
+  /** Match if any detected intent is in this list. */
+  intents?: CommandIntent[];
+  /** Match if any detected path or file path matches any glob here. */
+  paths?: string[];
+  /** Exclude if any detected path or file path matches any glob here. */
+  excludePaths?: string[];
+  /** Match if any detected URL or host matches any glob here. */
+  urls?: string[];
+  /** Match if any detected flag is present (glob, e.g. "--force", "-rf"). */
+  flags?: string[];
+  /** Exclude if any detected flag is present (glob). */
+  excludeFlags?: string[];
+  /** Require (true) or exclude (false) commands touching sensitive paths. */
+  sensitive?: boolean;
 }
 
 export interface RuleMatch {
   /** Tool-name glob (e.g. "sql.*", "stripe.refund"). */
   tool: string;
-  /** Predicates keyed by first-level payload argument name. */
+  /** Optional agent IDs or globs this rule applies to (empty or absent means all). */
+  agentIds?: string[];
+  /** Optional environments this rule applies to (e.g. ["prod", "staging"]). */
+  environments?: string[];
+  /** Predicates keyed by payload argument name (supports dot-notation e.g. "headers.host"). */
   args?: Record<string, ArgPredicate>;
+  /** Structured shell command matching using analyzeCommand(). */
+  command?: CommandMatch;
 }
 
 export interface PolicyRule {
   id: string;
   /** Human-readable name for the rule (displayed in app & dashboard). */
   name?: string;
+  /** Optional longer explanation of what the rule guards and why. */
+  description?: string;
+  /** Optional categorization tags for filtering in web & mobile. */
+  tags?: string[];
   match: RuleMatch;
   effect: Effect;
   /** Required for effect REQUIRE_APPROVAL. */
