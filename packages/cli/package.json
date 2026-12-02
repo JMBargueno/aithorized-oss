@@ -1,6 +1,6 @@
 {
   "name": "@aithorized/cli",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Admin CLI for aithorized (`aithorized install --system`, `aithorized doctor`, `aithorized uninstall --system`).",
   "type": "module",
   "license": "MIT",
