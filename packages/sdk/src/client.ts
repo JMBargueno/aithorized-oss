@@ -48,7 +48,8 @@ import type {
 } from './types.js';
 import { toCorePinnedKeys } from './types.js';
 
-const SDK_VERSION = '0.1.4';
+/** Kept equal to package.json's version: sent to the backend in `X-Aithorized-SDK` and `X-Aithorized-Client`. */
+const SDK_VERSION = '0.4.2';
 const DEFAULT_BASE_URL = 'https://api.aithorized.dev/v1';
 
 export interface GuardCallOptions {

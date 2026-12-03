@@ -1,6 +1,6 @@
 {
   "name": "@aithorized/core",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Deterministic crypto core and policy engine for aithorized (JCS RFC 8785, payload hashing, domain-separated ECDSA/Ed25519 signatures, fail-closed policy evaluation).",
   "type": "module",
   "license": "MIT",
@@ -10,6 +10,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./policy": "./src/policy/browser.ts",
+    "./audit": "./src/audit.ts",
     "./kill-switch": "./src/kill-switch.ts",
     "./vectors": "./src/vectors.ts",
     "./package.json": "./package.json"
@@ -52,6 +53,10 @@
       "./policy": {
         "types": "./dist/policy/browser.d.ts",
         "default": "./dist/policy/browser.js"
+      },
+      "./audit": {
+        "types": "./dist/audit.d.ts",
+        "default": "./dist/audit.js"
       },
       "./kill-switch": {
         "types": "./dist/kill-switch.d.ts",

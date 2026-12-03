@@ -42,10 +42,26 @@ export interface HttpTransportConfig {
   onPolicyVersion?: (version: number) => void;
 }
 
+/**
+ * `X-Aithorized-Client`: the SDK version, the JavaScript runtime and the OS, shown to the workspace as the agent's
+ * "last seen" and stamped on its audit events. Informational only; nothing here is secret or used to authorize.
+ */
+export function clientHeader(sdkVersion: string): string {
+  const parts = [`app=@aithorized/sdk/${sdkVersion}`];
+  const proc = (globalThis as { process?: { versions?: { node?: string; bun?: string }; platform?: string } }).process;
+  const deno = (globalThis as { Deno?: { version?: { deno?: string } } }).Deno;
+  if (proc?.versions?.bun) parts.push(`runtime=bun/${proc.versions.bun}`);
+  else if (deno?.version?.deno) parts.push(`runtime=deno/${deno.version.deno}`);
+  else if (proc?.versions?.node) parts.push(`runtime=node/${proc.versions.node}`);
+  if (proc?.platform) parts.push(`os=${proc.platform}`);
+  return parts.join('; ');
+}
+
 function baseHeaders(config: HttpTransportConfig, extra: Record<string, string> = {}): Record<string, string> {
   const headers: Record<string, string> = {
     Authorization: `Bearer ${config.agentKey}`,
     'X-Aithorized-SDK': `ts/${config.sdkVersion}`,
+    'X-Aithorized-Client': clientHeader(config.sdkVersion),
     ...extra
   };
   if (config.traceparent) headers['traceparent'] = config.traceparent;
